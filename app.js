@@ -1676,8 +1676,10 @@ $('#previewConfirm').onclick=()=>{ if(previewState==='report'){ $('#previewDialo
 $('#warnDialog').addEventListener('cancel',()=>{ pendingSave=null; });
 $('#previewDialog').addEventListener('cancel',()=>{ pendingSave=null; });
 function openRecord(id){ selectedId=id; const r=allRecords().find(x=>x.id===selectedId); if(!r)return;
-  // รายการนำเข้าจากชีต = อ่านอย่างเดียว เปิดหน้ารายละเอียดเสมอ (ทุกโหมด)
-  if(!r.imported){ const role=AUTH&&AUTH.role, full=(role==='admin'||role==='sup'); if(dashMode==='icn'){ if(full)openFullEdit(r); else openIcnEdit(r); return; } if(dashMode==='vct'){openVct(r);return;} }
+  const role=AUTH&&AUTH.role, full=(role==='admin'||role==='sup');
+  // ICN/เวรตรวจการ: คลิกแล้วเปิดฟอร์มกรอกส่วนที่ 4 ได้ทันที (รวมรายการจากชีต — admin/sup บันทึกกลับชีตได้)
+  if(dashMode==='icn'){ (full?openFullEdit:openIcnEdit)(r); return; }
+  if(dashMode==='vct' && (!r.imported || full)){ openVct(r); return; }
   $('#detailContent').innerHTML=detailHtml(pdpaView(r), r.imported);$('#editRecord').textContent=dashMode==='admin'?'แก้ไข/จัดการทั้งหมด':'แก้ไข';
   const canEditAll=AUTH&&(AUTH.role==='admin'||AUTH.role==='sup');   // แอดมิน/เวรตรวจการ แก้ไขได้ทุกรายการ (รวมจากชีต) แล้วบันทึกกลับ
   $('#editRecord').classList.toggle('hidden', !!r.imported && !canEditAll); const del=$('#deleteRecord'); if(del)del.classList.toggle('hidden',!!r.imported);
