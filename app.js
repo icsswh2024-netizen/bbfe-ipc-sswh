@@ -1166,6 +1166,7 @@ const APPENDED_IDS = new Set();   // เรคคอร์ดที่เขี�
 // เขียนเรคคอร์ดใหม่ลงแท็บทะเบียนกลาง 1 ครั้ง + แจ้งผลเป็นป๊อปอัพเดียวที่ชัดเจน (แยกจากบันทึกในเครื่อง)
 function pushNewToSheet(data){
   if (!data || !data.id || data.imported || APPENDED_IDS.has(data.id)) return;
+  if (isJunkRec(data)) return;   // VCT/ฟอร์มเปล่า (ไม่มีชื่อ/HN/soundex) ยังไม่นับเป็นรายใหม่ → ไม่ดันแถวว่างขึ้นชีต
   APPENDED_IDS.add(data.id);
   toast('⏳ กำลังส่งขึ้นทะเบียนกลาง…');
   appendRecordToSheet(data).then(res=>{
@@ -1185,6 +1186,7 @@ function commitSave(data){
   persist(list); formDirty=false;
   if (isNew) pushNewToSheet(data);   // เขียนลงชีตทันทีที่สร้างเรคคอร์ดใหม่ (ครอบคลุมทั้งเส้นทาง VCT และบันทึกปกติ)
   else if (String(data.id||'').indexOf('sheet-')===0) pushUpdateToSheet(data);   // แก้ไขเรคคอร์ดจากชีต → เขียนกลับแถวเดิม (เช่น ICN กรอกส่วนที่ 4)
+  else if (!isJunkRec(data) && !APPENDED_IDS.has(data.id)) pushNewToSheet(data);   // เคส VCT ก่อน: เรคคอร์ดในเครื่องที่เพิ่งมีข้อมูลจริง → ดันขึ้นชีตเป็นรายใหม่ (แจ้งเตือนถูกต้อง)
 }
 // เขียนทับแถวเดิมในชีต (ตามเลขลำดับที่) เมื่อแก้ไขเรคคอร์ดที่มาจากชีต — เช่น ICN/เวรตรวจการ กรอกส่วนที่ 4
 function pushUpdateToSheet(data){
