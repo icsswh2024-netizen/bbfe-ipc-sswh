@@ -544,7 +544,7 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
   .header-actions{flex:1 1 100%;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:8px}
   .header-actions #loginBtn:not(.hidden),.header-actions #logoutBtn:not(.hidden){display:inline-flex!important;height:46px;padding:0 15px;font-size:18px;line-height:1}
   .header-actions #loginBtn .io-txt,.header-actions #logoutBtn .io-txt{display:none}
-  .header-actions #newRecord{height:46px;padding:0 17px;font-size:21px;line-height:1}
+  .header-actions #newRecord{height:46px;padding:0 17px;font-size:21px;line-height:1;margin-right:auto;order:-1}
   .header-actions #newRecord .nr-txt{display:none}
   .header-actions .user-badge{height:46px;padding:0 16px;font-size:13.5px;border-radius:999px;display:inline-flex;align-items:center;white-space:nowrap}
 }
