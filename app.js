@@ -740,7 +740,7 @@ let dashMode='records';      // dashboard viewing mode: 'records' | 'admin' | 'i
 let followOnly=false;        // หน้าทะเบียน: กรองเฉพาะรายการที่ต้องไล่นัดติดตาม
 let cardView=true;           // หน้าทะเบียน: มุมมองการ์ด (ค่าเริ่มต้น) / ตาราง
 // section 4 (การรักษาเพื่อป้องกัน) not started yet -> a "new" incident awaiting ICN
-function icnPending(r){ return !(r.staffHiv||r.staffHbsAg||r.staffAntiHbs||r.staffHcv||r.pepRegimen||r.hemoglobin||r.otherTreatment||r.noTreatmentReason); }
+function icnPending(r){ return !r.icnReviewed && !(r.staffHiv||r.staffHbsAg||r.staffAntiHbs||r.staffHcv||r.pepRegimen||r.hemoglobin||r.otherTreatment||r.noTreatmentReason); }
 // ---- Overview charts (inline SVG/CSS, no external libraries) ----
 const THMON_SHORT=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 // พาเลทสีหลัก (ธีมแดง MOPH) สำหรับสีกราฟแบบหลายหมวด
@@ -1179,6 +1179,7 @@ function pushNewToSheet(data){
 function commitSave(data){
   const list = records(), now = new Date().toISOString();
   let isNew = false;
+  if (editorReturn==='icn') data.icnReviewed = now;   // บันทึกจากหน้า ICN = ตรวจ/กรอกส่วนที่ 4 แล้ว → ออกจากรายการรอ (ไม่ว่ากรอกช่องไหน)
   if (data.id) { const i = list.findIndex(r => r.id === data.id); const prev = i>=0?list[i]:null; data.createdAt = prev?.createdAt || now; data.updatedAt = now; if (data.vct===undefined && prev?.vct) data.vct = prev.vct; if (i >= 0) list[i] = data; else list.push(data); }
   else { isNew = true; data.id = crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`; data.createdAt = now; data.updatedAt = now; list.push(data); }
   persist(list); formDirty=false;
