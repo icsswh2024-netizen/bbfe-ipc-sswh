@@ -1925,7 +1925,7 @@ async function updateRecordInSheet(r){
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.16';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.17';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -2066,10 +2066,14 @@ function icTgNotify(ss, name, rowNum){
     var posRaw = rec.staffType || pick('ตำแหน่ง'); var pos = posMap[posRaw] || posRaw || '-';
     var fn=g('staffName','ชื่อบุคลากร'), ln=g('staffName2','นามสกุลบุคลากร');
     var nm=(fn==='-'?'':fn)+((ln && ln!=='-')?(' '+ln):''); if (!nm) nm='-';
+    function fmtD(v){ if (v==null || v==='') return '';
+      if (Object.prototype.toString.call(v)==='[object Date]'){ try{ return Utilities.formatDate(v,'Asia/Bangkok','dd/MM/yyyy'); }catch(e){ return ''; } }
+      var s=String(v); if (s.indexOf('GMT')>=0 || s.indexOf('(')>=0){ var d=new Date(s); if (!isNaN(d.getTime())){ try{ return Utilities.formatDate(d,'Asia/Bangkok','dd/MM/yyyy'); }catch(e){} } } return s; }
+    var di=icHcol(HH,'วันที่เกิดเหตุ'); var dateStr = fmtD(di>=0?row[di]:'') || fmtD(rec.incidentDate) || '-';
     var L=[];
     L.push('🆘 <b>รายงานอุบัติเหตุสัมผัสเชื้อ (รายใหม่)</b>');
     L.push('👤 '+esc(nm)+' · '+esc(pos)+' · '+esc(g('department','หน่วยงาน')));
-    L.push('🕐 เกิดเหตุ: '+esc(pick('วันที่เกิดเหตุ')||g('incidentDate'))+' '+esc(g('incidentTime','เวลา')));
+    L.push('🕐 เกิดเหตุ: '+esc(dateStr)+' '+esc(g('incidentTime','เวลา')));
     L.push('🩹 ลักษณะ: '+esc(g('sharpType','ลักษณะเหตุ'))+' · '+esc(g('exposureType','เลือด/สารคัดหลั่ง')));
     L.push('🧪 ผู้ป่วยต้นเหตุ — HIV: '+esc(g('sourceHiv','Anti HIV CLIA'))+' · HBsAg: '+esc(g('sourceHbsAg','HBs Ag'))+' · HCV: '+esc(g('sourceHcv','Anti HCV')));
     L.push('⏰ ให้ยาป้องกัน (PEP) เร็วที่สุด 1–4 ชม. หลังเกิดเหตุ');
