@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.11';
+var IC_VERSION='2568-09-28.12';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -36,6 +36,10 @@ function icTgNotify(rec, seq){
     var payload={ chat_id:chat, text:L.join('\n'), parse_mode:'HTML', disable_web_page_preview:true };
     UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMessage', { method:'post', contentType:'application/json', payload:JSON.stringify(payload), muteHttpExceptions:true });
   }catch(e){ /* แจ้งเตือนล้มเหลวไม่กระทบการบันทึก */ }
+}
+// ▶ ทดสอบแจ้งเตือน: ใน Editor เลือกฟังก์ชันนี้ แล้วกด Run (ครั้งแรกจะขออนุญาตสิทธิ์ให้) → ส่งข้อความทดสอบเข้ากลุ่ม
+function testTelegram(){
+  return icTgNotify({ staffName:'ทดสอบระบบ', staffName2:'(ไม่ใช่เคสจริง)', staffType:'RN', department:'ทดสอบ', incidentDate:'วันนี้', incidentTime:'ตอนนี้', sharpType:'เข็มมีรู', bodySite:'มือขวา', exposureType:'เลือด', sourceHiv:'บวก', sourceHbsAg:'ลบ', sourceHcv:'ลบ', sourceRisk:'ไม่ทราบ', consentBloodTest:'ใช่' }, 'TEST');
 }
 // เขียนแถวใหม่ต่อท้ายแท็บทะเบียน — รองรับทั้งแบบอิงตำแหน่งคอลัมน์ (rowValues+headers) และแบบจับคู่ตามชื่อ (values)
 function icAppend(ss, name, data){
