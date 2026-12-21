@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.13';
+var IC_VERSION='2568-09-28.14';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -72,20 +72,32 @@ function icLocate(ss, name, seq){
   var row=-1; if (seqCol>=0 && seq!=null && String(seq)!==''){ for (var r=hi+1;r<rdata.length;r++){ if (String(rdata[r][seqCol]).trim()===String(seq).trim()){ row=r+1; break; } } }
   return {sh:sh, hi:hi, HH:HH, row:row};
 }
-// อัปเดตแถวที่มีอยู่ (ตาม seq) — เขียนเฉพาะช่องที่ส่งมาและไม่ว่าง (ไม่ลบค่าช่องอื่น) รองรับ positional + by name
+// อัปเดตแถวที่มีอยู่ — อ้างอิง "เลขแถวจริง" (body.row) + ตรวจชื่อก่อนเขียน กันทับผิดคน; รองรับ seq แบบเดิมด้วย
 function icUpdate(ss, name, body){
-  var L=icLocate(ss, name, body.seq);
-  if (!L.sh) return {ok:false, error:'ไม่พบแท็บ '+name};
-  if (L.hi<0) return {ok:false, error:'ไม่พบหัวตาราง'};
-  if (L.row<0) return {ok:false, error:'ไม่พบลำดับที่ '+body.seq};
-  var HH=L.HH, sh=L.sh, updates=[];
+  var sh = ss.getSheetByName(name); if (!sh) return {ok:false, error:'ไม่พบแท็บ '+name};
+  var rdata = sh.getDataRange().getValues();
+  var hi=-1; for (var i=0;i<Math.min(rdata.length,8);i++){ if (icHcol(rdata[i],'ชื่อบุคลากร')>=0){ hi=i; break; } }
+  if (hi<0) return {ok:false, error:'ไม่พบหัวตาราง'};
+  var HH=rdata[hi], targetRow=-1;
+  if (body.row){   // เลขแถวจริง (ไม่ซ้ำ) + ตรวจชื่อก่อนเขียน
+    var rr=parseInt(body.row,10);
+    if (!(rr>hi+1 && rr<=rdata.length)) return {ok:false, error:'เลขแถวไม่ถูกต้อง ('+body.row+')'};
+    var nameCol=icHcol(HH,'ชื่อบุคลากร'), curName=String(rdata[rr-1][nameCol]||'').trim();
+    if (body.verifyName && curName!==String(body.verifyName).trim()) return {ok:false, error:'ชื่อแถว '+rr+' ไม่ตรง ('+curName+' ≠ '+body.verifyName+') — ยกเลิกกันเขียนผิดคน'};
+    targetRow=rr;
+  } else {   // เดิม: หาแถวตามลำดับที่
+    var L=icLocate(ss, name, body.seq);
+    if (L.row<0) return {ok:false, error:'ไม่พบลำดับที่ '+body.seq};
+    targetRow=L.row;
+  }
+  var updates=[];
   if (body.rowValues){ var rv=body.rowValues, dh=body.headers||[];
     if (dh.length===HH.length){ for (var c=0;c<Math.min(rv.length,HH.length);c++){ if (rv[c]!=='' && rv[c]!=null) updates.push([c, rv[c]]); } }
     else { var occ={}; for (var c=0;c<dh.length;c++){ var nmH=String(dh[c]).trim(); var want=occ[nmH]||0; occ[nmH]=want+1; var seen=0,ti=-1; for (var j=0;j<HH.length;j++){ if (String(HH[j]).trim()===nmH){ if(seen===want){ti=j;break;} seen++; } } if (ti>=0 && rv[c]!=='' && rv[c]!=null) updates.push([ti, rv[c]]); } }
   } else { var vals=body.values||{}; Object.keys(vals).forEach(function(k){ var ci=icHcol(HH,k); if (ci>=0 && String(vals[k])!=='') updates.push([ci, vals[k]]); }); }
-  updates.forEach(function(u){ var cell=sh.getRange(L.row, u[0]+1); try{ var dv=cell.getDataValidation(); if (dv && !icDvAllows(dv, u[1])) cell.clearDataValidations(); }catch(e){} cell.setValue(u[1]); });
+  updates.forEach(function(u){ var cell=sh.getRange(targetRow, u[0]+1); try{ var dv=cell.getDataValidation(); if (dv && !icDvAllows(dv, u[1])) cell.clearDataValidations(); }catch(e){} cell.setValue(u[1]); });
   SpreadsheetApp.flush();
-  return {ok:true, version:IC_VERSION, row:L.row, updated:updates.length};
+  return {ok:true, version:IC_VERSION, row:targetRow, updated:updates.length};
 }
 // บันทึกไฟล์ (base64) ลงโฟลเดอร์ Drive แล้วคืน URL — ถ้าระบุ seq+column จะเขียน URL ลงเซลล์ของแถวนั้นให้ด้วย
 function icSaveFile(ss, name, body){
