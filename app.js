@@ -261,6 +261,9 @@ function recKey(r){ const nm=String(r.staffName||'').trim(), hn=String(r.staffHn
 function isJunkRec(r){ return !String(r.staffName||'').trim() && !String(r.staffHn||'').trim() && !String(r.soundex||'').trim(); }
 function isDemoRec(r){ const n=String(r.staffName||'').trim(), s=String(r.staffName2||'').trim(); return s==='ใจดี' && (n==='สมหญิง'||n==='สมชาย'); }
 function isCleanableLocal(r){ return isJunkRec(r) || isDemoRec(r); }   // รายการในเครื่องที่ควรล้างทิ้ง
+// จำนวนวันห่างจากวันนี้ (เทียบแบบปฏิทิน เที่ยงคืนถึงเที่ยงคืน) — ลบ=อดีต, บวก=อนาคต
+const ICN_WINDOW_DAYS=7;   // หน้า ICN แสดงเฉพาะอุบัติเหตุในช่วง ±7 วัน
+function daysFromToday(iso){ if(!iso)return NaN; const d=new Date(iso+'T00:00:00'); if(isNaN(d))return NaN; const t=new Date(); t.setHours(0,0,0,0); return Math.round((d.getTime()-t.getTime())/86400000); }
 // รายการทั้งหมด: ยึด "ชีต" เป็นหลัก (ทุกเครื่องเห็นตรงกัน) + ทับด้วยฉบับแก้ไขในเครื่อง (id sheet-N)
 // + เรคคอร์ดใหม่ในเครื่องที่ "ยังไม่ขึ้นชีต" เท่านั้น (พอขึ้นชีตแล้วใช้ฉบับชีต ไม่ค้าง/ไม่ซ้ำ)
 function allRecords(){
@@ -915,7 +918,7 @@ function statsReportHtml(){
 }
 function renderDashboard(query='') {
   let items = allRecords().filter(r=>!isJunkRec(r) && !isDemoRec(r)).sort((a,b)=>(b.incidentDate||'').localeCompare(a.incidentDate||'')); // ซ่อนรายการว่าง/ข้อมูลตัวอย่าง ทุกเครื่อง
-  if(dashMode==='icn') items = items.filter(r=>icnPending(r)); // ICN: แสดงทุกรายที่ยังไม่กรอกส่วนที่ 4 (รวมรายที่บันทึกจากเครื่องอื่น/ดึงจากชีต)
+  if(dashMode==='icn') items = items.filter(r=>icnPending(r) && Math.abs(daysFromToday(r.incidentDate))<=ICN_WINDOW_DAYS); // ICN: ยังไม่กรอกส่วน 4 + อยู่ในช่วง ±7 วัน (เคสใหม่ที่ต้องตัดสินใจ PEP)
   // ตัวกรองวิเคราะห์ (ปีงบ/หน่วยงาน/ตำแหน่ง/เพศ/อายุ) ใช้กับตาราง+กราฟในหน้าทะเบียน/แอดมิน
   const statsOn = (dashMode==='records'||dashMode==='admin');
   const followable = dashMode==='records';
@@ -945,7 +948,7 @@ function renderDashboard(query='') {
   const tw=$('#recordRows').closest('.table-wrap'); if(tw) tw.classList.toggle('hidden',cardOn);
   const vtg=$('#viewToggle'); if(vtg){ vtg.classList.toggle('hidden',dashMode==='icn'||dashMode==='vct'); vtg.textContent=cardView?'▤ ตาราง':'▦ การ์ด'; }
   $('#emptyState').innerHTML = dashMode==='icn'
-    ? '<b>ยังไม่มีรายการอุบัติเหตุ</b><span>เมื่อเจ้าหน้าที่บันทึกเหตุการณ์ใหม่ จะปรากฏที่นี่</span>'
+    ? '<b>ไม่มีรายการในช่วง 7 วัน</b><span>หน้านี้แสดงเฉพาะอุบัติเหตุช่วง ±7 วันจากวันนี้ ที่ยังรอกรอกส่วนที่ 4</span>'
     : '<b>ยังไม่มีรายการ</b><span>เริ่มบันทึกเหตุการณ์แรกเพื่อสร้างทะเบียนติดตาม</span>';
   $('#emptyState').classList.toggle('show',filtered.length===0);
   $('#dashCharts').classList.add('hidden');           // กราฟภาพรวมเดิม ถูกแทนด้วยกราฟวิเคราะห์ที่กรองได้
