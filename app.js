@@ -1572,6 +1572,8 @@ $('#passEye')&&($('#passEye').onclick=()=>{ const inp=$('#loginForm').pass; inp.
 $('#loginBtn')&&($('#loginBtn').onclick=()=>openLogin());
 $('#loginClose')&&($('#loginClose').onclick=()=>closeLogin());
 $('#logoutBtn')&&($('#logoutBtn').onclick=async()=>{ if(await confirmDialog('ต้องการออกจากระบบใช่หรือไม่?',{kind:'ask',yes:'ออกจากระบบ',no:'ยกเลิก'})) logout(); });
+// แตะชื่อผู้ใช้ (บนมือถือปุ่มออกจากระบบถูกซ่อน) เพื่อออกจากระบบ
+$('#userBadge')&&($('#userBadge').onclick=async()=>{ if(AUTH && await confirmDialog('ต้องการออกจากระบบใช่หรือไม่?',{kind:'ask',yes:'ออกจากระบบ',no:'ยกเลิก'})) logout(); });
 applyAuthUI();
 renderMenu();
 $('.menu-grid').onclick=e=>{const card=e.target.closest('.menu-card'); if(!card)return; const go=card.dataset.go; if(go==='new'){openStaffNew();} else if(go==='records'){openDashboard('records');} else if(go==='admin'){openDashboard('admin');} else if(go==='icn'){openDashboard('icn');} else if(go==='vct'){openDashboard('vct');}};
