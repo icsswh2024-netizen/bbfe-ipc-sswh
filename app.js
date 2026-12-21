@@ -194,7 +194,7 @@ function parseRegistryRows(rows){
     const labsDrawn=[], labCosts={};
     labCols.forEach(x=>{ if(drawn(row[x.i])){ labsDrawn.push(x.name); if(x.pi>=0){ const c=money(row[x.pi]); if(c>0)labCosts[x.name]=(labCosts[x.name]||0)+c; } } });
     const rec={
-      id:'sheet-'+(seq||r), imported:true,
+      id:'sheet-'+(r+1), _row:(r+1), imported:true,   // อ้างอิง "เลขแถวจริง" (ไม่ซ้ำ) แทนลำดับที่ (ซ้ำได้ต่อปีงบ)
       staffName:fn, staffName2:ln, soundex:g(row,c.soundex), hn:g(row,c.hncode),
       staffHn:g(row,c.hn), age:g(row,c.age), phone:g(row,c.tel),
       gender:REG_GENDER[gv]||g(row,c.gender), department:g(row,c.dept), staffType:g(row,c.pos),
@@ -215,7 +215,7 @@ function parseRegistryRows(rows){
       budgetYear:g(row,c.fy),   // ปีงบจากคอลัมน์ในชีตโดยตรง (ว่าง = ยังไม่กำหนดปีงบ → ไม่นับ)
     };
     // A) ถ้ามีคอลัมน์ JSON (บันทึกผ่านแอป) = ข้อมูลเต็ม → ใช้แทนทั้งหมด (คงสถานะนำเข้า/อ่านอย่างเดียว)
-    if(c.json>=0){ const jv=g(row,c.json); if(jv){ try{ const full=JSON.parse(jv); if(full&&typeof full==='object'){ Object.assign(rec, full); rec.id='sheet-'+(seq||r); rec.imported=true; } }catch(e){} } }
+    if(c.json>=0){ const jv=g(row,c.json); if(jv){ try{ const full=JSON.parse(jv); if(full&&typeof full==='object'){ Object.assign(rec, full); rec.id='sheet-'+(r+1); rec._row=(r+1); rec.imported=true; } }catch(e){} } }
     // รูปลายเซ็นจากคอลัมน์แยก (ไม่ถูกตัดแม้ JSON ใหญ่) → ชนะค่าใน JSON เสมอ เพื่อใช้ประกอบใบรายงาน
     if(c.sign>=0){ const sv=g(row,c.sign); if(sigSrc(sv)) rec.sign=sv; }
     if(c.vctSign>=0){ const vv=g(row,c.vctSign); if(vv){ try{ const vb=JSON.parse(vv); if(vb&&typeof vb==='object') Object.assign(rec, vb); }catch(e){} } }
@@ -1012,7 +1012,7 @@ function icnDetailHtml(r){ const item=(label,value)=>`<div><b>${label}</b>${esc(
     + `<section class="detail-section"><h4>การรักษาอื่น / กรณีไม่ได้รับยา</h4><div class="detail-grid">${item('การรักษาอื่น ๆ',r.otherTreatment)}${item('เหตุผลที่ไม่ได้รับการรักษา',r.noTreatmentReason)}</div></section>`
     + `<section class="detail-section"><h4>ผล CBC และการทำงานของตับ/ไต</h4><div class="detail-grid">${baselineNames.map(([k,l])=>item(l,r[k])).join('')}</div></section>`;
 }
-function detailHtml(r, imported){ const item=(label,value)=>`<div><b>${label}</b>${esc(value||'—')}</div>`; const labs=(pairs)=>pairs.map(([k,l])=>item(l,r[k])).join(''); const banner=imported?`<div class="reg-note">📄 นำเข้าจากทะเบียนเดิม (แท็บ ${esc(REGISTRY_SHEET)}) — อ่านอย่างเดียว แก้ไขที่ Google Sheet เท่านั้น</div>`:''; return banner+`<span class="eyebrow">INCIDENT RECORD</span><h2 class="detail-title">${esc(r.staffName||'ไม่ระบุชื่อ')}</h2><div class="detail-meta">${thaiDate(r.incidentDate)} เวลา ${esc(r.incidentTime||'—')} น. • ${esc(r.location||'ไม่ระบุสถานที่')}</div><section class="detail-section"><h4>ข้อมูลเหตุการณ์</h4><div class="detail-grid">${item('HN บุคลากร',r.staffHn)}${item('Soundex',r.soundex)}${item('หน่วยงาน',r.department)}${item('กลุ่มงาน',r.workGroup)}${item('ตำแหน่ง',posLabel(r.staffType))}${item('ระยะเวลาปฏิบัติงาน',(r.workYears||r.workMonths)?`${r.workYears||0} ปี ${r.workMonths||0} เดือน`:'')}${item('ลักษณะอุบัติเหตุ',exposureLabel(r))}${item('อวัยวะที่สัมผัส',r.bodySite)}${item('การปฐมพยาบาล',r.firstAid)}</div><p>${esc(r.incidentDescription||'')}</p></section>${(()=>{const pl=(r.sourcePatients&&r.sourcePatients.length)?r.sourcePatients:[{name:r.sourceName,hn:r.sourceHn,hiv:r.sourceHiv,hbsAg:r.sourceHbsAg,hcv:r.sourceHcv,risk:r.sourceRisk,riskDetail:r.sourceRiskDetail}];return `<section class="detail-section"><h4>ผู้ป่วยต้นเหตุ (${pl.length})</h4>${pl.map((p,i)=>`<div class="detail-grid">${item('คนที่ '+(i+1)+' • ชื่อ/HN',[p.name,p.hn].filter(Boolean).join(' / '))}${item('Anti HIV',p.hiv)}${item('HBs Ag',p.hbsAg)}${item('Anti HCV',p.hcv)}${item('พฤติกรรมเสี่ยง',[p.risk,p.riskDetail].filter(Boolean).join(' — '))}</div>`).join('')}</section>`;})()}<section class="detail-section"><h4>ผลบุคลากร Day 0</h4><div class="detail-grid">${labs(staffLabNames)}</div></section><section class="detail-section"><h4>การรักษา</h4><div class="detail-grid">${item('สูตรยา',r.pepRegimen)}${item('ขนาดยา',r.pepDose)}${item('เริ่มยา',thaiDate(r.pepStart))}${item('ผลการรับประทาน',r.pepOutcome)}</div></section><section class="detail-section"><h4>การติดตาม</h4><div class="detail-grid">${item('เดือนที่ 1',`${thaiDate(r.follow1Date)} • HIV ${r.follow1HIV||'—'} • HCV ${r.follow1HCV||'—'}`)}${item('เดือนที่ 3',`${thaiDate(r.follow3Date)} • HIV ${r.follow3HIV||'—'}`)}${item('เดือนที่ 6',`${thaiDate(r.follow6Date)} • HIV ${r.follow6HIV||'—'} • HBsAg ${r.follow6HbsAg||'—'} • HCV ${r.follow6HCV||'—'}`)}</div></section>${(r.labBaseCost||r.fu0Cost||r.fu1Cost||r.fu2Cost||r.fu3Cost||r.fu4Cost)?`<section class="detail-section"><h4>ค่าใช้จ่ายตรวจติดตามเจาะเลือด (FU)</h4><div class="detail-grid">${item('Lab พื้นฐาน',r.labBaseCost?baht(r.labBaseCost)+' บาท':'')}${item('FU0',r.fu0Cost?baht(r.fu0Cost)+' บาท':'')}${item('FU1',r.fu1Cost?baht(r.fu1Cost)+' บาท':'')}${item('FU2',r.fu2Cost?baht(r.fu2Cost)+' บาท':'')}${item('FU3',r.fu3Cost?baht(r.fu3Cost)+' บาท':'')}${item('FU4',r.fu4Cost?baht(r.fu4Cost)+' บาท':'')}</div><div class="fu-sum">รวมค่าตรวจติดตาม FU1–FU4: <b>${baht(r.followCost||0)} บาท</b> • รวมทั้งหมดของเคส <b>${baht(r.cost||0)} บาท</b></div></section>`:''}${detailExtraBlock(r)}${r.sign?`<section class="detail-section sign-detail"><h4>ลงชื่อผู้ให้ความยินยอม</h4><img class="sign-img" src="${r.sign}" alt="ลายเซ็น">${r.consentDate?`<div class="detail-meta" style="margin-top:8px">วันที่ ${thaiDate(r.consentDate)}</div>`:''}</section>`:''}`; }
+function detailHtml(r, imported){ const item=(label,value)=>`<div><b>${label}</b>${esc(value||'—')}</div>`; const labs=(pairs)=>pairs.map(([k,l])=>item(l,r[k])).join(''); const _full=AUTH&&(AUTH.role==='admin'||AUTH.role==='sup'); const banner=imported?`<div class="reg-note">📄 รายการจากทะเบียนกลาง (แท็บ ${esc(REGISTRY_SHEET)})${_full?' — กดปุ่มแก้ไขด้านล่างเพื่อแก้แล้วบันทึกกลับได้':' — อ่านอย่างเดียว'}</div>`:''; return banner+`<span class="eyebrow">INCIDENT RECORD</span><h2 class="detail-title">${esc(r.staffName||'ไม่ระบุชื่อ')}</h2><div class="detail-meta">${thaiDate(r.incidentDate)} เวลา ${esc(r.incidentTime||'—')} น. • ${esc(r.location||'ไม่ระบุสถานที่')}</div><section class="detail-section"><h4>ข้อมูลเหตุการณ์</h4><div class="detail-grid">${item('HN บุคลากร',r.staffHn)}${item('Soundex',r.soundex)}${item('หน่วยงาน',r.department)}${item('กลุ่มงาน',r.workGroup)}${item('ตำแหน่ง',posLabel(r.staffType))}${item('ระยะเวลาปฏิบัติงาน',(r.workYears||r.workMonths)?`${r.workYears||0} ปี ${r.workMonths||0} เดือน`:'')}${item('ลักษณะอุบัติเหตุ',exposureLabel(r))}${item('อวัยวะที่สัมผัส',r.bodySite)}${item('การปฐมพยาบาล',r.firstAid)}</div><p>${esc(r.incidentDescription||'')}</p></section>${(()=>{const pl=(r.sourcePatients&&r.sourcePatients.length)?r.sourcePatients:[{name:r.sourceName,hn:r.sourceHn,hiv:r.sourceHiv,hbsAg:r.sourceHbsAg,hcv:r.sourceHcv,risk:r.sourceRisk,riskDetail:r.sourceRiskDetail}];return `<section class="detail-section"><h4>ผู้ป่วยต้นเหตุ (${pl.length})</h4>${pl.map((p,i)=>`<div class="detail-grid">${item('คนที่ '+(i+1)+' • ชื่อ/HN',[p.name,p.hn].filter(Boolean).join(' / '))}${item('Anti HIV',p.hiv)}${item('HBs Ag',p.hbsAg)}${item('Anti HCV',p.hcv)}${item('พฤติกรรมเสี่ยง',[p.risk,p.riskDetail].filter(Boolean).join(' — '))}</div>`).join('')}</section>`;})()}<section class="detail-section"><h4>ผลบุคลากร Day 0</h4><div class="detail-grid">${labs(staffLabNames)}</div></section><section class="detail-section"><h4>การรักษา</h4><div class="detail-grid">${item('สูตรยา',r.pepRegimen)}${item('ขนาดยา',r.pepDose)}${item('เริ่มยา',thaiDate(r.pepStart))}${item('ผลการรับประทาน',r.pepOutcome)}</div></section><section class="detail-section"><h4>การติดตาม</h4><div class="detail-grid">${item('เดือนที่ 1',`${thaiDate(r.follow1Date)} • HIV ${r.follow1HIV||'—'} • HCV ${r.follow1HCV||'—'}`)}${item('เดือนที่ 3',`${thaiDate(r.follow3Date)} • HIV ${r.follow3HIV||'—'}`)}${item('เดือนที่ 6',`${thaiDate(r.follow6Date)} • HIV ${r.follow6HIV||'—'} • HBsAg ${r.follow6HbsAg||'—'} • HCV ${r.follow6HCV||'—'}`)}</div></section>${(r.labBaseCost||r.fu0Cost||r.fu1Cost||r.fu2Cost||r.fu3Cost||r.fu4Cost)?`<section class="detail-section"><h4>ค่าใช้จ่ายตรวจติดตามเจาะเลือด (FU)</h4><div class="detail-grid">${item('Lab พื้นฐาน',r.labBaseCost?baht(r.labBaseCost)+' บาท':'')}${item('FU0',r.fu0Cost?baht(r.fu0Cost)+' บาท':'')}${item('FU1',r.fu1Cost?baht(r.fu1Cost)+' บาท':'')}${item('FU2',r.fu2Cost?baht(r.fu2Cost)+' บาท':'')}${item('FU3',r.fu3Cost?baht(r.fu3Cost)+' บาท':'')}${item('FU4',r.fu4Cost?baht(r.fu4Cost)+' บาท':'')}</div><div class="fu-sum">รวมค่าตรวจติดตาม FU1–FU4: <b>${baht(r.followCost||0)} บาท</b> • รวมทั้งหมดของเคส <b>${baht(r.cost||0)} บาท</b></div></section>`:''}${detailExtraBlock(r)}${r.sign?`<section class="detail-section sign-detail"><h4>ลงชื่อผู้ให้ความยินยอม</h4><img class="sign-img" src="${r.sign}" alt="ลายเซ็น">${r.consentDate?`<div class="detail-meta" style="margin-top:8px">วันที่ ${thaiDate(r.consentDate)}</div>`:''}</section>`:''}`; }
 
 // ---- Official A4 document (Form IC 1) — one continuous form: page 1 (items 1–10, staff) + page 2 (items 11–16, admin) ----
 const THAI_MONTHS=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -1187,14 +1187,15 @@ function commitSave(data){
 }
 // เขียนทับแถวเดิมในชีต (ตามเลขลำดับที่) เมื่อแก้ไขเรคคอร์ดที่มาจากชีต — เช่น ICN/เวรตรวจการ กรอกส่วนที่ 4
 function pushUpdateToSheet(data){
-  const seq = String(data.id||'').slice(6);
-  if (!/^\d+$/.test(seq)) return;   // ไม่มีเลขลำดับที่ชัดเจน (แถวไม่มี "ลำดับที่") → ข้าม เขียนกลับไม่ได้
+  const row = String(data.id||'').slice(6);
+  if (!/^\d+$/.test(row)) return;   // ไม่มีเลขแถวชัดเจน → ข้าม เขียนกลับไม่ได้
+  const who = ((data.staffName||'')+' '+(data.staffName2||'')).trim()||('แถว '+row);
   toast('⏳ กำลังบันทึกกลับทะเบียนกลาง…');
   updateRecordInSheet(data).then(res=>{
     if (res.ok || res.unverified) setTimeout(loadRegistryFromSheet, 4000);   // ดึงกลับให้ทุกเครื่องเห็นการแก้ไขตรงกัน
-    if (res.ok) popup('🟢 บันทึกกลับทะเบียนกลางแล้ว\n\nลำดับที่ '+seq+' (แท็บ 01-บันชีรายชื่อ)', 'ok');
+    if (res.ok) popup('🟢 บันทึกกลับทะเบียนกลางแล้ว\n\n'+who+' (แท็บ 01-บันชีรายชื่อ)', 'ok');
     else if (res.skipped) { /* เงียบ */ }
-    else if (res.unverified) popup('🟡 ส่งข้อมูลแก้ไขแล้ว\n\nแต่เบราว์เซอร์อ่านผลยืนยันกลับไม่ได้\nโปรดเปิดแท็บ 01 เช็กลำดับที่ '+seq, 'info');
+    else if (res.unverified) popup('🟡 ส่งข้อมูลแก้ไขแล้ว\n\nแต่เบราว์เซอร์อ่านผลยืนยันกลับไม่ได้\nโปรดเปิดแท็บ 01 เช็ก '+who, 'info');
     else popup('🔴 บันทึกกลับทะเบียนไม่สำเร็จ\n\nแก้ในเครื่องแล้ว แต่เขียนลงชีตไม่ได้:\n'+(res.error||'ไม่ทราบสาเหตุ'), 'error');
   }).catch(()=>{});
 }
@@ -1678,13 +1679,14 @@ function openRecord(id){ selectedId=id; const r=allRecords().find(x=>x.id===sele
   // รายการนำเข้าจากชีต = อ่านอย่างเดียว เปิดหน้ารายละเอียดเสมอ (ทุกโหมด)
   if(!r.imported){ const role=AUTH&&AUTH.role, full=(role==='admin'||role==='sup'); if(dashMode==='icn'){ if(full)openFullEdit(r); else openIcnEdit(r); return; } if(dashMode==='vct'){openVct(r);return;} }
   $('#detailContent').innerHTML=detailHtml(pdpaView(r), r.imported);$('#editRecord').textContent=dashMode==='admin'?'แก้ไข/จัดการทั้งหมด':'แก้ไข';
-  $('#editRecord').classList.toggle('hidden',!!r.imported); const del=$('#deleteRecord'); if(del)del.classList.toggle('hidden',!!r.imported);
+  const canEditAll=AUTH&&(AUTH.role==='admin'||AUTH.role==='sup');   // แอดมิน/เวรตรวจการ แก้ไขได้ทุกรายการ (รวมจากชีต) แล้วบันทึกกลับ
+  $('#editRecord').classList.toggle('hidden', !!r.imported && !canEditAll); const del=$('#deleteRecord'); if(del)del.classList.toggle('hidden',!!r.imported);
   $('#detailDialog').showModal();}
 const recClick=e=>{ const btn=e.target.closest('[data-view]'); if(!btn)return; openRecord(btn.dataset.view); };
 $('#recordRows').onclick=recClick;
 $('#recordCards')&&($('#recordCards').onclick=recClick);
 $('.dialog-close').onclick=()=>$('#detailDialog').close();
-$('#editRecord').onclick=()=>{const r=records().find(x=>x.id===selectedId);if(r){$('#detailDialog').close(); chooseEdit(r);}};  // imported (sheet-*) ไม่อยู่ใน records() จึงแก้ไม่ได้
+$('#editRecord').onclick=()=>{const r=allRecords().find(x=>x.id===selectedId);if(r){$('#detailDialog').close(); chooseEdit(r);}};  // allRecords → หาเรคคอร์ดจากชีตเจอด้วย (แอดมินแก้ไข+บันทึกกลับได้)
 $('#attachVctBtn').onclick=openVctFromEditor;
 form.addEventListener('change', e=>{ if(e.target.name==='consentBloodTest' && e.target.checked && e.target.value==='ใช่'){ openVctFromEditor(); } });
 $('#deleteRecord').onclick=async()=>{if(!await confirmDialog('ยืนยันการลบรายการนี้? ข้อมูลที่ลบไม่สามารถกู้คืนได้',{kind:'error',yes:'ลบรายการ',no:'ยกเลิก'}))return;persist(records().filter(r=>r.id!==selectedId));$('#detailDialog').close();renderDashboard();toast('ลบรายการแล้ว')};
@@ -1900,8 +1902,8 @@ async function appendRecordToSheet(r){ const url=getSheetHook(); if(!url) return
 // เขียนทับแถวเดิม (ตาม seq) สำหรับเรคคอร์ดจากชีตที่ถูกแก้ไข — ต้อง deploy Apps Script .10 ขึ้นไป
 async function updateRecordInSheet(r){
   const url=getSheetHook(); if(!url) return {skipped:true};
-  const seq = String(r.id||'').indexOf('sheet-')===0 ? String(r.id).slice(6) : '';
-  if(!/^\d+$/.test(seq)) return {skipped:true};
+  const row = String(r.id||'').indexOf('sheet-')===0 ? String(r.id).slice(6) : '';
+  if(!/^\d+$/.test(row)) return {skipped:true};
   // รวมกับเรคคอร์ดต้นฉบับจากชีต เพื่อไม่ให้ช่องที่ฟอร์มไม่แสดง (เช่น ค่าใช้จ่าย) หายไปตอนเขียน JSON
   const orig=(IMPORTED_RECORDS||[]).find(x=>x.id===r.id)||{};
   const rc=Object.assign({}, orig, r);
@@ -1910,16 +1912,17 @@ async function updateRecordInSheet(r){
   let payloadObj;
   if(rowArr){ payloadObj={rowValues:rowArr, headers:REGISTRY_HEADERS}; }
   else { const vals=registryValuesOf(rc), slim={}; Object.keys(vals).forEach(k=>{ if(String(vals[k]).trim()!=='') slim[k]=vals[k]; }); slim['JSON']=fullRecordJson(rc); if(sigSrc(rc.sign)) slim[SIGN_COL]=rc.sign; payloadObj={values:slim}; }
-  payloadObj.seq=seq;
+  payloadObj.row=Number(row);                         // อ้างอิงเลขแถวจริง (ไม่ซ้ำ)
+  payloadObj.verifyName=String(orig.staffName||rc.staffName||'').trim();   // ตรวจชื่อแถวก่อนเขียน กันทับผิดคน
   const payload=JSON.stringify(payloadObj);
   if(payload.length < 6500){
-    const d=await jsonpGet(url,{action:'updateRow', sheet:REGISTRY_SHEET, seq, payload}, 25000);
+    const d=await jsonpGet(url,{action:'updateRow', sheet:REGISTRY_SHEET, payload}, 25000);
     if(d&&d.ok===true) return {ok:true, row:d.row};
     if(d&&d.ok===false) return {ok:false, error:d.error};
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.13';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.14';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -1993,20 +1996,32 @@ function icLocate(ss, name, seq){
   var row=-1; if (seqCol>=0 && seq!=null && String(seq)!==''){ for (var r=hi+1;r<rdata.length;r++){ if (String(rdata[r][seqCol]).trim()===String(seq).trim()){ row=r+1; break; } } }
   return {sh:sh, hi:hi, HH:HH, row:row};
 }
-// อัปเดตแถวที่มีอยู่ (ตาม seq) — เขียนเฉพาะช่องที่ส่งมาและไม่ว่าง (ไม่ลบค่าช่องอื่น) รองรับ positional + by name
+// อัปเดตแถวที่มีอยู่ — อ้างอิง "เลขแถวจริง" (body.row) + ตรวจชื่อก่อนเขียน กันทับผิดคน; รองรับ seq แบบเดิมด้วย
 function icUpdate(ss, name, body){
-  var L=icLocate(ss, name, body.seq);
-  if (!L.sh) return {ok:false, error:'ไม่พบแท็บ '+name};
-  if (L.hi<0) return {ok:false, error:'ไม่พบหัวตาราง'};
-  if (L.row<0) return {ok:false, error:'ไม่พบลำดับที่ '+body.seq};
-  var HH=L.HH, sh=L.sh, updates=[];
+  var sh = ss.getSheetByName(name); if (!sh) return {ok:false, error:'ไม่พบแท็บ '+name};
+  var rdata = sh.getDataRange().getValues();
+  var hi=-1; for (var i=0;i<Math.min(rdata.length,8);i++){ if (icHcol(rdata[i],'ชื่อบุคลากร')>=0){ hi=i; break; } }
+  if (hi<0) return {ok:false, error:'ไม่พบหัวตาราง'};
+  var HH=rdata[hi], targetRow=-1;
+  if (body.row){   // เลขแถวจริง (ไม่ซ้ำ) + ตรวจชื่อก่อนเขียน
+    var rr=parseInt(body.row,10);
+    if (!(rr>hi+1 && rr<=rdata.length)) return {ok:false, error:'เลขแถวไม่ถูกต้อง ('+body.row+')'};
+    var nameCol=icHcol(HH,'ชื่อบุคลากร'), curName=String(rdata[rr-1][nameCol]||'').trim();
+    if (body.verifyName && curName!==String(body.verifyName).trim()) return {ok:false, error:'ชื่อแถว '+rr+' ไม่ตรง ('+curName+' ≠ '+body.verifyName+') — ยกเลิกกันเขียนผิดคน'};
+    targetRow=rr;
+  } else {   // เดิม: หาแถวตามลำดับที่
+    var L=icLocate(ss, name, body.seq);
+    if (L.row<0) return {ok:false, error:'ไม่พบลำดับที่ '+body.seq};
+    targetRow=L.row;
+  }
+  var updates=[];
   if (body.rowValues){ var rv=body.rowValues, dh=body.headers||[];
     if (dh.length===HH.length){ for (var c=0;c<Math.min(rv.length,HH.length);c++){ if (rv[c]!=='' && rv[c]!=null) updates.push([c, rv[c]]); } }
     else { var occ={}; for (var c=0;c<dh.length;c++){ var nmH=String(dh[c]).trim(); var want=occ[nmH]||0; occ[nmH]=want+1; var seen=0,ti=-1; for (var j=0;j<HH.length;j++){ if (String(HH[j]).trim()===nmH){ if(seen===want){ti=j;break;} seen++; } } if (ti>=0 && rv[c]!=='' && rv[c]!=null) updates.push([ti, rv[c]]); } }
   } else { var vals=body.values||{}; Object.keys(vals).forEach(function(k){ var ci=icHcol(HH,k); if (ci>=0 && String(vals[k])!=='') updates.push([ci, vals[k]]); }); }
-  updates.forEach(function(u){ var cell=sh.getRange(L.row, u[0]+1); try{ var dv=cell.getDataValidation(); if (dv && !icDvAllows(dv, u[1])) cell.clearDataValidations(); }catch(e){} cell.setValue(u[1]); });
+  updates.forEach(function(u){ var cell=sh.getRange(targetRow, u[0]+1); try{ var dv=cell.getDataValidation(); if (dv && !icDvAllows(dv, u[1])) cell.clearDataValidations(); }catch(e){} cell.setValue(u[1]); });
   SpreadsheetApp.flush();
-  return {ok:true, version:IC_VERSION, row:L.row, updated:updates.length};
+  return {ok:true, version:IC_VERSION, row:targetRow, updated:updates.length};
 }
 // บันทึกไฟล์ (base64) ลงโฟลเดอร์ Drive แล้วคืน URL — ถ้าระบุ seq+column จะเขียน URL ลงเซลล์ของแถวนั้นให้ด้วย
 function icSaveFile(ss, name, body){
