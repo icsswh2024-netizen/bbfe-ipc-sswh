@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.12';
+var IC_VERSION='2568-09-28.13';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -10,36 +10,6 @@ function icDvAllows(dv, val){
   if (crit === 'VALUE_IN_LIST'){ var list = args[0] || []; for (var i=0;i<list.length;i++){ if (String(list[i]).trim() === String(val).trim()) return true; } return false; }
   if (crit === 'VALUE_IN_RANGE'){ try { var vs = args[0].getValues(); for (var i=0;i<vs.length;i++){ for (var j=0;j<vs[i].length;j++){ if (String(vs[i][j]).trim() === String(val).trim()) return true; } } return false; }catch(e){ return true; } }
   return true;
-}
-// แจ้งเตือน Telegram เมื่อมีรายงานใหม่ — token/chat id เก็บใน Script Properties (ไม่ฝังในโค้ด)
-// ตั้งค่า: Apps Script > Project Settings > Script Properties: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
-function icTgNotify(rec, seq){
-  try{
-    var props=PropertiesService.getScriptProperties();
-    var token=props.getProperty('TELEGRAM_BOT_TOKEN'), chat=props.getProperty('TELEGRAM_CHAT_ID');
-    if(!token || !chat) return;   // ยังไม่ตั้งค่า → ข้าม (ไม่กระทบการบันทึก)
-    var esc=function(s){ s=(s==null?'':String(s)); return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
-    var g=function(k){ var v=rec&&rec[k]; if(v==null||v==='') return '-'; if(Object.prototype.toString.call(v)==='[object Array]'){ var a=v.filter(String); return a.length?a.join(', '):'-'; } return String(v); };
-    var posMap={RN:'พยาบาลวิชาชีพ',PN:'ผู้ช่วยพยาบาล',NA:'พนักงานช่วยเหลือคนไข้',DR:'นายแพทย์',SN:'นักศึกษาพยาบาล',LA:'พนักงานช่วยการพยาบาล',Worker:'พนักงาน/คนงาน'};
-    var pos=(rec&&rec.staffType)?(posMap[rec.staffType]||rec.staffType):'-';
-    var nm=((((rec&&rec.staffName)||'')+' '+((rec&&rec.staffName2)||'')).replace(/\s+/g,' ')).trim()||'-';
-    var L=[];
-    L.push('🆘 <b>รายงานอุบัติเหตุสัมผัสเชื้อ (รายใหม่)</b>');
-    L.push('👤 '+esc(nm)+' · '+esc(pos)+' · '+esc(g('department')));
-    L.push('🕐 เกิดเหตุ: '+esc(g('incidentDate'))+' '+esc(g('incidentTime')));
-    L.push('🩹 ลักษณะ: '+esc(g('sharpType'))+' · '+esc(g('bodySite'))+' · '+esc(g('exposureType')));
-    L.push('🧪 ผู้ป่วยต้นเหตุ — HIV: '+esc(g('sourceHiv'))+' · HBsAg: '+esc(g('sourceHbsAg'))+' · HCV: '+esc(g('sourceHcv')));
-    L.push('⚠️ พฤติกรรมเสี่ยง: '+esc(g('sourceRisk')));
-    L.push('✅ ยินยอมเจาะเลือด: '+esc(g('consentBloodTest')));
-    L.push('⏰ ให้ยาป้องกัน (PEP) เร็วที่สุด 1–4 ชม. หลังเกิดเหตุ');
-    L.push('🔗 ลำดับที่ '+esc(seq||'-')+' · <a href="https://docs.google.com/spreadsheets/d/'+IC_SHEET_ID+'/edit">เปิดชีต</a>');
-    var payload={ chat_id:chat, text:L.join('\n'), parse_mode:'HTML', disable_web_page_preview:true };
-    UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMessage', { method:'post', contentType:'application/json', payload:JSON.stringify(payload), muteHttpExceptions:true });
-  }catch(e){ /* แจ้งเตือนล้มเหลวไม่กระทบการบันทึก */ }
-}
-// ▶ ทดสอบแจ้งเตือน: ใน Editor เลือกฟังก์ชันนี้ แล้วกด Run (ครั้งแรกจะขออนุญาตสิทธิ์ให้) → ส่งข้อความทดสอบเข้ากลุ่ม
-function testTelegram(){
-  return icTgNotify({ staffName:'ทดสอบระบบ', staffName2:'(ไม่ใช่เคสจริง)', staffType:'RN', department:'ทดสอบ', incidentDate:'วันนี้', incidentTime:'ตอนนี้', sharpType:'เข็มมีรู', bodySite:'มือขวา', exposureType:'เลือด', sourceHiv:'บวก', sourceHbsAg:'ลบ', sourceHcv:'ลบ', sourceRisk:'ไม่ทราบ', consentBloodTest:'ใช่' }, 'TEST');
 }
 // เขียนแถวใหม่ต่อท้ายแท็บทะเบียน — รองรับทั้งแบบอิงตำแหน่งคอลัมน์ (rowValues+headers) และแบบจับคู่ตามชื่อ (values)
 function icAppend(ss, name, data){
@@ -89,20 +59,6 @@ function icAppend(ss, name, data){
     try { rng.setValues([newRow]); SpreadsheetApp.flush(); }
     catch(e2){ return {ok:false, error:'เขียนไม่สำเร็จ: '+String(e2)}; }
   }
-  // แจ้งเตือน Telegram (รายงานใหม่) — ไม่กระทบการบันทึกถ้าล้มเหลว
-  try{
-    var ji=icHcol(HH,'JSON'); var recObj=null; if(ji>=0 && newRow[ji]){ try{ recObj=JSON.parse(newRow[ji]); }catch(e2){} }
-    if(!recObj) recObj={};
-    var pick=function(h){ var ci=icHcol(HH,h); return ci>=0?String(newRow[ci]||''):''; };
-    if(pick('วันที่เกิดเหตุ')) recObj.incidentDate=pick('วันที่เกิดเหตุ');   // วันที่แบบไทยอ่านง่าย
-    recObj.staffName=recObj.staffName||pick('ชื่อบุคลากร'); recObj.staffName2=recObj.staffName2||pick('นามสกุลบุคลากร');
-    recObj.department=recObj.department||pick('หน่วยงาน'); recObj.staffType=recObj.staffType||pick('ตำแหน่ง');
-    recObj.incidentTime=recObj.incidentTime||pick('เวลา'); recObj.sharpType=recObj.sharpType||pick('ลักษณะเหตุ');
-    recObj.bodySite=recObj.bodySite||pick('ตำแหน่งสัมผัส'); recObj.exposureType=recObj.exposureType||pick('เลือด/สารคัดหลั่ง');
-    recObj.sourceHiv=recObj.sourceHiv||pick('Anti HIV CLIA'); recObj.sourceHbsAg=recObj.sourceHbsAg||pick('HBs Ag'); recObj.sourceHcv=recObj.sourceHcv||pick('Anti HCV');
-    recObj.sourceRisk=recObj.sourceRisk||pick('พฤติกรรมเสี่ยง');
-    icTgNotify(recObj, seqCol>=0?newRow[seqCol]:'');
-  }catch(e){}
   return {ok:true, version:IC_VERSION, sheet:name, seq:(seqCol>=0?newRow[seqCol]:''), row:lastRow+1, skipped:skipped};
 }
 // หาหัวตาราง + แถวตามเลขลำดับที่ (seq) — คืน {hi, HH, row(1-based) หรือ -1}
