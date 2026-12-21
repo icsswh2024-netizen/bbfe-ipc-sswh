@@ -918,7 +918,7 @@ function statsReportHtml(){
 }
 function renderDashboard(query='') {
   let items = allRecords().filter(r=>!isJunkRec(r) && !isDemoRec(r)).sort((a,b)=>(b.incidentDate||'').localeCompare(a.incidentDate||'')); // ซ่อนรายการว่าง/ข้อมูลตัวอย่าง ทุกเครื่อง
-  if(dashMode==='icn') items = items.filter(r=>icnPending(r) && Math.abs(daysFromToday(r.incidentDate))<=ICN_WINDOW_DAYS); // ICN: ยังไม่กรอกส่วน 4 + อยู่ในช่วง ±7 วัน (เคสใหม่ที่ต้องตัดสินใจ PEP)
+  if(dashMode==='icn') items = items.filter(r=>Math.abs(daysFromToday(r.incidentDate))<=ICN_WINDOW_DAYS); // ICN: แสดงทุกเคสในช่วง ±7 วัน (ทั้งกรอก/ยังไม่กรอกส่วน 4) — ดูสถานะที่คอลัมน์สถานะ
   // ตัวกรองวิเคราะห์ (ปีงบ/หน่วยงาน/ตำแหน่ง/เพศ/อายุ) ใช้กับตาราง+กราฟในหน้าทะเบียน/แอดมิน
   const statsOn = (dashMode==='records'||dashMode==='admin');
   const followable = dashMode==='records';
@@ -948,7 +948,7 @@ function renderDashboard(query='') {
   const tw=$('#recordRows').closest('.table-wrap'); if(tw) tw.classList.toggle('hidden',cardOn);
   const vtg=$('#viewToggle'); if(vtg){ vtg.classList.toggle('hidden',dashMode==='icn'||dashMode==='vct'); vtg.textContent=cardView?'▤ ตาราง':'▦ การ์ด'; }
   $('#emptyState').innerHTML = dashMode==='icn'
-    ? '<b>ไม่มีรายการในช่วง 7 วัน</b><span>หน้านี้แสดงเฉพาะอุบัติเหตุช่วง ±7 วันจากวันนี้ ที่ยังรอกรอกส่วนที่ 4</span>'
+    ? '<b>ไม่มีรายการในช่วง 7 วัน</b><span>หน้านี้แสดงอุบัติเหตุช่วง ±7 วันจากวันนี้ (ดูสถานะว่ากรอกส่วนที่ 4 แล้วหรือยังที่คอลัมน์สถานะ)</span>'
     : '<b>ยังไม่มีรายการ</b><span>เริ่มบันทึกเหตุการณ์แรกเพื่อสร้างทะเบียนติดตาม</span>';
   $('#emptyState').classList.toggle('show',filtered.length===0);
   $('#dashCharts').classList.add('hidden');           // กราฟภาพรวมเดิม ถูกแทนด้วยกราฟวิเคราะห์ที่กรองได้
