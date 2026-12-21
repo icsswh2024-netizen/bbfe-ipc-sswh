@@ -232,9 +232,15 @@ async function loadRegistryFromSheet(){
     if(!res.ok)return;
     const recs=parseRegistryRows(parseCSV(await res.text()));
     if(recs){ IMPORTED_RECORDS=recs; localStorage.setItem(REGISTRY_CACHE_KEY,JSON.stringify(recs));
-      // ลบสำเนาในเครื่องที่ขึ้นชีตแล้ว (ไม่ให้ค้าง/ซ้ำ) — ยกเว้นฉบับแก้ไขในเครื่อง (id sheet-N)
-      try{ const impKeys=new Set(recs.map(recKey).filter(Boolean)); const loc=records();
-        const keep=loc.filter(r=>{ const id=String(r.id||''); if(id.indexOf('sheet-')===0) return true; const k=recKey(r); return !(k && impKeys.has(k)); });
+      // ลบสำเนาในเครื่องที่ขึ้นชีตแล้ว (ไม่ให้ค้าง/ซ้ำ) → ให้ "ดึงจากชีตหลังบ้าน" เป็นหลัก ไม่จำจาก local
+      try{ const impKeys=new Set(recs.map(recKey).filter(Boolean)); const impById={}; recs.forEach(x=>{ impById[x.id]=x; }); const loc=records();
+        const keep=loc.filter(r=>{ const id=String(r.id||'');
+          if(id.indexOf('sheet-')===0){   // ฉบับแก้ไขในเครื่อง — ปล่อยทิ้งเมื่อชีตอัปเดตตามทันแล้ว แล้วใช้ของชีตแทน
+            const imp=impById[id];
+            return !(imp && String(imp.updatedAt||'') >= String(r.updatedAt||''));
+          }
+          const k=recKey(r); return !(k && impKeys.has(k));   // เรคคอร์ดใหม่ที่ขึ้นชีตแล้ว → ทิ้ง ใช้ของชีต
+        });
         if(keep.length!==loc.length) persist(keep);
       }catch(e){}
       if($('#dashboard').classList.contains('active')) renderDashboard($('#search').value); }
