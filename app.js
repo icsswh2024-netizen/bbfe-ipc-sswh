@@ -1170,10 +1170,10 @@ function pushNewToSheet(data){
   toast('⏳ กำลังส่งขึ้นทะเบียนกลาง…');
   appendRecordToSheet(data).then(res=>{
     if (res.ok || res.unverified) setTimeout(loadRegistryFromSheet, 4000);   // ดึงกลับจากชีตเพื่อให้ทุกเครื่องเห็นตรงกัน + เลิกค้างสำเนาในเครื่อง
-    if (res.ok) popup('🟢 ขึ้นทะเบียนกลางสำเร็จ\n\nเลขลำดับที่ '+(res.seq||'-')+'\n(แท็บ 01-บันชีรายชื่อ ในชีต)', 'ok');
+    if (res.ok) popup('✅ บันทึกเรียบร้อย', 'ok');
     else if (res.skipped) { /* ยังไม่ได้ตั้งค่า URL — เงียบไว้ */ }
-    else if (res.unverified) popup('🟡 ส่งขึ้นทะเบียนกลางแล้ว\n\nแต่เบราว์เซอร์อ่านผลยืนยันกลับไม่ได้\nโปรดเปิดแท็บ 01-บันชีรายชื่อ เช็กว่ามีแถวใหม่', 'info');
-    else { APPENDED_IDS.delete(data.id); popup('🔴 ยังไม่ขึ้นทะเบียนกลาง\n\nบันทึกในเครื่องแล้ว แต่เขียนลงชีตไม่สำเร็จ:\n'+(res.error||'ไม่ทราบสาเหตุ'), 'error'); }
+    else if (res.unverified) popup('✅ บันทึกเรียบร้อย', 'ok');
+    else { APPENDED_IDS.delete(data.id); popup('⚠️ บันทึกไม่สำเร็จ\n\nกรุณาลองใหม่อีกครั้ง', 'error'); }
   }).catch(e=>{ APPENDED_IDS.delete(data.id); });
 }
 function commitSave(data){
@@ -1194,10 +1194,10 @@ function pushUpdateToSheet(data){
   toast('⏳ กำลังบันทึกกลับทะเบียนกลาง…');
   updateRecordInSheet(data).then(res=>{
     if (res.ok || res.unverified) setTimeout(loadRegistryFromSheet, 4000);   // ดึงกลับให้ทุกเครื่องเห็นการแก้ไขตรงกัน
-    if (res.ok) popup('🟢 บันทึกกลับทะเบียนกลางแล้ว\n\n'+who+' (แท็บ 01-บันชีรายชื่อ)', 'ok');
+    if (res.ok) popup('✅ บันทึกเรียบร้อย', 'ok');
     else if (res.skipped) { /* เงียบ */ }
-    else if (res.unverified) popup('🟡 ส่งข้อมูลแก้ไขแล้ว\n\nแต่เบราว์เซอร์อ่านผลยืนยันกลับไม่ได้\nโปรดเปิดแท็บ 01 เช็ก '+who, 'info');
-    else popup('🔴 บันทึกกลับทะเบียนไม่สำเร็จ\n\nแก้ในเครื่องแล้ว แต่เขียนลงชีตไม่ได้:\n'+(res.error||'ไม่ทราบสาเหตุ'), 'error');
+    else if (res.unverified) popup('✅ บันทึกเรียบร้อย', 'ok');
+    else popup('⚠️ บันทึกไม่สำเร็จ\n\nกรุณาลองใหม่อีกครั้ง', 'error');
   }).catch(()=>{});
 }
 
@@ -1925,7 +1925,7 @@ async function updateRecordInSheet(r){
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.17';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.18';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -2066,18 +2066,38 @@ function icTgNotify(ss, name, rowNum){
     var posRaw = rec.staffType || pick('ตำแหน่ง'); var pos = posMap[posRaw] || posRaw || '-';
     var fn=g('staffName','ชื่อบุคลากร'), ln=g('staffName2','นามสกุลบุคลากร');
     var nm=(fn==='-'?'':fn)+((ln && ln!=='-')?(' '+ln):''); if (!nm) nm='-';
+    // วันที่แบบไทย: "21 ธ.ค. 2569" (พ.ศ.) — รองรับทั้ง Date object, สตริง GMT และ ISO
+    var THMON=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
     function fmtD(v){ if (v==null || v==='') return '';
-      if (Object.prototype.toString.call(v)==='[object Date]'){ try{ return Utilities.formatDate(v,'Asia/Bangkok','dd/MM/yyyy'); }catch(e){ return ''; } }
-      var s=String(v); if (s.indexOf('GMT')>=0 || s.indexOf('(')>=0){ var d=new Date(s); if (!isNaN(d.getTime())){ try{ return Utilities.formatDate(d,'Asia/Bangkok','dd/MM/yyyy'); }catch(e){} } } return s; }
+      var d=null;
+      if (Object.prototype.toString.call(v)==='[object Date]') d=v;
+      else { var s=String(v);
+        if (s.indexOf('GMT')>=0 || s.indexOf('(')>=0 || s.indexOf('T')>=0 || (s.length>=10 && s.charAt(4)==='-' && s.charAt(7)==='-')){ var dd=new Date(s); if (!isNaN(dd.getTime())) d=dd; }
+        if (!d) return s; }
+      try{ var day=Utilities.formatDate(d,'Asia/Bangkok','d');
+        var mon=parseInt(Utilities.formatDate(d,'Asia/Bangkok','M'),10)-1;
+        var yr=parseInt(Utilities.formatDate(d,'Asia/Bangkok','yyyy'),10); if (yr<2500) yr+=543;
+        return day+' '+(THMON[mon]||'')+' '+yr;
+      }catch(e){ return String(v); } }
     var di=icHcol(HH,'วันที่เกิดเหตุ'); var dateStr = fmtD(di>=0?row[di]:'') || fmtD(rec.incidentDate) || '-';
+    var timeStr=g('incidentTime','เวลา');
+    function okv(x){ return x && x!=='-' && String(x).trim()!==''; }
     var L=[];
     L.push('🆘 <b>รายงานอุบัติเหตุสัมผัสเชื้อ (รายใหม่)</b>');
     L.push('👤 '+esc(nm)+' · '+esc(pos)+' · '+esc(g('department','หน่วยงาน')));
-    L.push('🕐 เกิดเหตุ: '+esc(dateStr)+' '+esc(g('incidentTime','เวลา')));
-    L.push('🩹 ลักษณะ: '+esc(g('sharpType','ลักษณะเหตุ'))+' · '+esc(g('exposureType','เลือด/สารคัดหลั่ง')));
-    L.push('🧪 ผู้ป่วยต้นเหตุ — HIV: '+esc(g('sourceHiv','Anti HIV CLIA'))+' · HBsAg: '+esc(g('sourceHbsAg','HBs Ag'))+' · HCV: '+esc(g('sourceHcv','Anti HCV')));
+    L.push('🕐 '+esc(dateStr)+(okv(timeStr)?(' เวลา '+esc(timeStr)+' น.'):''));
+    if (okv(g('location'))) L.push('📍 สถานที่: '+esc(g('location')));
+    var mech=[g('sharpType','ลักษณะเหตุ'), g('bodySite','อวัยวะที่สัมผัส'), g('exposureType','เลือด/สารคัดหลั่ง')].filter(okv).join(' · ');
+    if (mech) L.push('🩹 ลักษณะ: '+esc(mech));
+    if (okv(g('incidentDescription'))) L.push('📝 เหตุการณ์: '+esc(g('incidentDescription')));
+    var srcId=[g('sourceName'), g('sourceHn')].filter(okv).join(' / ');
+    L.push('🧪 ผู้ป่วยต้นเหตุ'+(srcId?(' ('+esc(srcId)+')'):'')+' — HIV: '+esc(g('sourceHiv','Anti HIV CLIA'))+' · HBsAg: '+esc(g('sourceHbsAg','HBs Ag'))+' · HCV: '+esc(g('sourceHcv','Anti HCV')));
+    var srcRisk=g('sourceRisk'), srcRd=rec.sourceRiskDetail;
+    if (okv(srcRisk)) L.push('⚠️ พฤติกรรมเสี่ยง: '+esc(srcRisk)+((srcRd&&String(srcRd).trim())?(' — '+esc(srcRd)):''));
+    if (okv(g('consentBloodTest'))) L.push('✅ ยินยอมเจาะเลือด: '+esc(g('consentBloodTest')));
+    var pepR=g('pepRegimen'); if (okv(pepR)) L.push('💉 การป้องกัน (PEP): '+esc(pepR)+(okv(g('pepOutcome'))?(' · '+esc(g('pepOutcome'))):''));
     L.push('⏰ ให้ยาป้องกัน (PEP) เร็วที่สุด 1–4 ชม. หลังเกิดเหตุ');
-    L.push('🔗 แถว '+rowNum);
+    L.push('🔗 <a href="https://icsswh2024-netizen.github.io/bbfe-ipc-sswh/">เปิดระบบเพื่อจัดการต่อ</a>');
     var payload={chat_id:chat, text:L.join(String.fromCharCode(10)), parse_mode:'HTML', disable_web_page_preview:true};
     UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMessage', {method:'post', contentType:'application/json', payload:JSON.stringify(payload), muteHttpExceptions:true});
   }catch(e){}

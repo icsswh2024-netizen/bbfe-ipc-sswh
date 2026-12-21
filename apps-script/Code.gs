@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.17';
+var IC_VERSION='2568-09-28.18';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -139,18 +139,38 @@ function icTgNotify(ss, name, rowNum){
     var posRaw = rec.staffType || pick('ตำแหน่ง'); var pos = posMap[posRaw] || posRaw || '-';
     var fn=g('staffName','ชื่อบุคลากร'), ln=g('staffName2','นามสกุลบุคลากร');
     var nm=(fn==='-'?'':fn)+((ln && ln!=='-')?(' '+ln):''); if (!nm) nm='-';
+    // วันที่แบบไทย: "21 ธ.ค. 2569" (พ.ศ.) — รองรับทั้ง Date object, สตริง GMT และ ISO
+    var THMON=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
     function fmtD(v){ if (v==null || v==='') return '';
-      if (Object.prototype.toString.call(v)==='[object Date]'){ try{ return Utilities.formatDate(v,'Asia/Bangkok','dd/MM/yyyy'); }catch(e){ return ''; } }
-      var s=String(v); if (s.indexOf('GMT')>=0 || s.indexOf('(')>=0){ var d=new Date(s); if (!isNaN(d.getTime())){ try{ return Utilities.formatDate(d,'Asia/Bangkok','dd/MM/yyyy'); }catch(e){} } } return s; }
+      var d=null;
+      if (Object.prototype.toString.call(v)==='[object Date]') d=v;
+      else { var s=String(v);
+        if (s.indexOf('GMT')>=0 || s.indexOf('(')>=0 || s.indexOf('T')>=0 || (s.length>=10 && s.charAt(4)==='-' && s.charAt(7)==='-')){ var dd=new Date(s); if (!isNaN(dd.getTime())) d=dd; }
+        if (!d) return s; }
+      try{ var day=Utilities.formatDate(d,'Asia/Bangkok','d');
+        var mon=parseInt(Utilities.formatDate(d,'Asia/Bangkok','M'),10)-1;
+        var yr=parseInt(Utilities.formatDate(d,'Asia/Bangkok','yyyy'),10); if (yr<2500) yr+=543;
+        return day+' '+(THMON[mon]||'')+' '+yr;
+      }catch(e){ return String(v); } }
     var di=icHcol(HH,'วันที่เกิดเหตุ'); var dateStr = fmtD(di>=0?row[di]:'') || fmtD(rec.incidentDate) || '-';
+    var timeStr=g('incidentTime','เวลา');
+    function okv(x){ return x && x!=='-' && String(x).trim()!==''; }
     var L=[];
     L.push('🆘 <b>รายงานอุบัติเหตุสัมผัสเชื้อ (รายใหม่)</b>');
     L.push('👤 '+esc(nm)+' · '+esc(pos)+' · '+esc(g('department','หน่วยงาน')));
-    L.push('🕐 เกิดเหตุ: '+esc(dateStr)+' '+esc(g('incidentTime','เวลา')));
-    L.push('🩹 ลักษณะ: '+esc(g('sharpType','ลักษณะเหตุ'))+' · '+esc(g('exposureType','เลือด/สารคัดหลั่ง')));
-    L.push('🧪 ผู้ป่วยต้นเหตุ — HIV: '+esc(g('sourceHiv','Anti HIV CLIA'))+' · HBsAg: '+esc(g('sourceHbsAg','HBs Ag'))+' · HCV: '+esc(g('sourceHcv','Anti HCV')));
+    L.push('🕐 '+esc(dateStr)+(okv(timeStr)?(' เวลา '+esc(timeStr)+' น.'):''));
+    if (okv(g('location'))) L.push('📍 สถานที่: '+esc(g('location')));
+    var mech=[g('sharpType','ลักษณะเหตุ'), g('bodySite','อวัยวะที่สัมผัส'), g('exposureType','เลือด/สารคัดหลั่ง')].filter(okv).join(' · ');
+    if (mech) L.push('🩹 ลักษณะ: '+esc(mech));
+    if (okv(g('incidentDescription'))) L.push('📝 เหตุการณ์: '+esc(g('incidentDescription')));
+    var srcId=[g('sourceName'), g('sourceHn')].filter(okv).join(' / ');
+    L.push('🧪 ผู้ป่วยต้นเหตุ'+(srcId?(' ('+esc(srcId)+')'):'')+' — HIV: '+esc(g('sourceHiv','Anti HIV CLIA'))+' · HBsAg: '+esc(g('sourceHbsAg','HBs Ag'))+' · HCV: '+esc(g('sourceHcv','Anti HCV')));
+    var srcRisk=g('sourceRisk'), srcRd=rec.sourceRiskDetail;
+    if (okv(srcRisk)) L.push('⚠️ พฤติกรรมเสี่ยง: '+esc(srcRisk)+((srcRd&&String(srcRd).trim())?(' — '+esc(srcRd)):''));
+    if (okv(g('consentBloodTest'))) L.push('✅ ยินยอมเจาะเลือด: '+esc(g('consentBloodTest')));
+    var pepR=g('pepRegimen'); if (okv(pepR)) L.push('💉 การป้องกัน (PEP): '+esc(pepR)+(okv(g('pepOutcome'))?(' · '+esc(g('pepOutcome'))):''));
     L.push('⏰ ให้ยาป้องกัน (PEP) เร็วที่สุด 1–4 ชม. หลังเกิดเหตุ');
-    L.push('🔗 แถว '+rowNum);
+    L.push('🔗 <a href="https://icsswh2024-netizen.github.io/bbfe-ipc-sswh/">เปิดระบบเพื่อจัดการต่อ</a>');
     var payload={chat_id:chat, text:L.join(String.fromCharCode(10)), parse_mode:'HTML', disable_web_page_preview:true};
     UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMessage', {method:'post', contentType:'application/json', payload:JSON.stringify(payload), muteHttpExceptions:true});
   }catch(e){}
