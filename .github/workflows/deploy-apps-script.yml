@@ -36,10 +36,9 @@ jobs:
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
           SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
-          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
         run: |
-          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ] || [ -z "$DEPLOYMENT_ID" ]; then
-            echo "::notice::ยังไม่ได้ตั้ง Secrets (CLASPRC_JSON / SCRIPT_ID / DEPLOYMENT_ID) — ข้ามการ deploy"
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
+            echo "::notice::ยังไม่ได้ตั้ง Secrets (CLASPRC_JSON / SCRIPT_ID) — ข้ามการ deploy"
             echo "ready=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -71,11 +70,12 @@ jobs:
           printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > apps-script/.clasp.json
 
       # ข้อ 3: run ที่มี ":" ข้างใน (description) อยู่ใน block scalar | แล้ว กัน YAML error
+      # Deployment id ของ Web App /exec ที่แอปใช้ (อยู่ใน URL ของแอปอยู่แล้ว ไม่ใช่ความลับ)
+      # ฝังตรงนี้แทน secret เพราะ secret DEPLOYMENT_ID เดิมตั้งผิด → clasp deploy เคยล้ม "Invalid deployment ID"
       - name: clasp push + deploy (same deployment id)
         if: steps.pre.outputs.ready == 'true'
         working-directory: apps-script
-        env:
-          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
         run: |
+          DEPLOYMENT_ID='AKfycbwwPev3D6Sthht2ky6bI3axBepL-Ljju-pSa0gsJlnAFAJ8zb3XcS7ruF1225GDyAC9IQ'
           clasp push -f
           clasp deploy -i "$DEPLOYMENT_ID" -d "CI deploy: ${GITHUB_SHA::7}"
