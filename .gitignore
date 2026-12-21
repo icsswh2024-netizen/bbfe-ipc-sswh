@@ -1,3 +1,8 @@
 .DS_Store
 Thumbs.db
 *.log
+
+# clasp runtime files (สร้างโดย GitHub Actions ตอน deploy — ห้าม commit กันไฟล์ซ้ำ/scriptId รั่ว)
+apps-script/index.html
+apps-script/.clasp.json
+.clasprc.json
