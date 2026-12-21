@@ -954,7 +954,9 @@ function renderDashboard(query='') {
   $('#dashCharts').classList.add('hidden');           // กราฟภาพรวมเดิม ถูกแทนด้วยกราฟวิเคราะห์ที่กรองได้
   if(statsOn) renderStatsCharts();
 }
-function showView(name){ $$('.view').forEach(v=>v.classList.toggle('active',v.id===name)); window.scrollTo({top:0}); }
+function showView(name){ $$('.view').forEach(v=>v.classList.toggle('active',v.id===name)); const tb=$('#topBack'); if(tb) tb.classList.toggle('hidden', name==='home'); window.scrollTo({top:0}); }
+// ปุ่มกลับรวมบน topbar — เลือกการทำงานตามหน้าปัจจุบัน (ฟอร์มบันทึก → editorBack, หน้าอื่น → หน้าหลัก)
+function globalBack(){ if($('#editor')&&$('#editor').classList.contains('active')) editorBack(); else goHome(); }
 const STAFF_PAGES=[0,1,2], ADMIN_PAGES=[0,1,2,3,4], ICN_PAGES=[3];
 const PAGES_BY_MODE={staff:STAFF_PAGES,admin:ADMIN_PAGES,icn:ICN_PAGES};
 let formMode='staff';
@@ -1568,6 +1570,7 @@ $('#fillDemo').onclick=fillDemo;
 $('#homeLink').onclick=goHome;
 $('#homeLink').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();goHome();}};
 $('#dashHome').onclick=goHome;
+$('#topBack')&&($('#topBack').onclick=globalBack);
 // ---- login wiring ----
 $('#loginForm')&&($('#loginForm').onsubmit=e=>{ e.preventDefault(); const f=e.target, u=f.user.value, p=f.pass.value; const err=$('#loginErr'); if(!doLogin(u,p)){ err.textContent='ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'; err.classList.remove('hidden'); } });
 $('#passEye')&&($('#passEye').onclick=()=>{ const inp=$('#loginForm').pass; inp.type = inp.type==='password'?'text':'password'; });
