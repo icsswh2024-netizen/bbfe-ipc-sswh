@@ -536,11 +536,17 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .user-badge{cursor:pointer;transition:background .15s ease,transform .12s ease}
 .user-badge:hover{background:rgba(255,255,255,.26)}
 .user-badge:active{transform:scale(.97)}
-.header-actions #loginBtn,.header-actions #logoutBtn{display:inline-flex;align-items:center;gap:7px}
+.header-actions #loginBtn,.header-actions #logoutBtn,.header-actions #newRecord{display:inline-flex;align-items:center;gap:7px}
 @media(max-width:780px){
-  .header-actions{flex-wrap:wrap;justify-content:flex-end;gap:7px}
-  .header-actions #loginBtn:not(.hidden),.header-actions #logoutBtn:not(.hidden){display:inline-flex!important;padding:11px 14px;font-size:17px;line-height:1}
+  /* โลโก้+ชื่อ อยู่แถวบน, กลุ่มปุ่มเป็นแถวเดียวเต็มกว้างใต้ลงมา จัดชิดขวา สูงเท่ากันทุกปุ่ม */
+  .topbar{align-items:center;flex-wrap:wrap;gap:10px}
+  .brand{flex:1 1 auto;min-width:0}
+  .header-actions{flex:1 1 100%;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:8px}
+  .header-actions #loginBtn:not(.hidden),.header-actions #logoutBtn:not(.hidden){display:inline-flex!important;height:46px;padding:0 15px;font-size:18px;line-height:1}
   .header-actions #loginBtn .io-txt,.header-actions #logoutBtn .io-txt{display:none}
+  .header-actions #newRecord{height:46px;padding:0 17px;font-size:21px;line-height:1}
+  .header-actions #newRecord .nr-txt{display:none}
+  .header-actions .user-badge{height:46px;padding:0 16px;font-size:13.5px;border-radius:999px;display:inline-flex;align-items:center;white-space:nowrap}
 }
 
 /* ===== แท็บ ICN — ขนาดเท่ากันทั้งกลุ่ม เรียงเป็นกริด ไล่สีตามธีม ===== */
