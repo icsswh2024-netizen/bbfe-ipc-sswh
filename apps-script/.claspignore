@@ -1,0 +1,6 @@
+# push เฉพาะ 3 ไฟล์นี้เท่านั้น (ข้อ 5) — ignore อย่างอื่นทั้งหมด (README, .clasp.json, .claspignore ฯลฯ)
+**/**
+
+!appsscript.json
+!Code.gs
+!index.html
