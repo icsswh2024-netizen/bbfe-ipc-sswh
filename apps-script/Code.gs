@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.15';
+var IC_VERSION='2568-09-28.16';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -125,7 +125,7 @@ function icTgNotify(ss, name, rowNum){
     var props = PropertiesService.getScriptProperties();
     var token = props.getProperty('TELEGRAM_BOT_TOKEN');
     if (!token) return;
-    var chat = props.getProperty('TELEGRAM_CHAT_ID') || '-5071211924';
+    var chat='-5071211924'; var pc=props.getProperty('TELEGRAM_CHAT_ID'); if (pc && String(pc).charAt(0)==='-') chat=pc;
     var sh = ss.getSheetByName(name); if (!sh) return;
     var rdata = sh.getDataRange().getValues();
     var hi=-1; for (var i=0;i<Math.min(rdata.length,8);i++){ if (icHcol(rdata[i],'ชื่อบุคลากร')>=0){ hi=i; break; } }
@@ -170,6 +170,16 @@ function doGet(e){
   } else if (p.action === 'saveFile'){
     try{ var bf = JSON.parse(p.payload || '{}'); out = icSaveFile(getSS(), p.sheet || '01-บันชีรายชื่อ', bf); }
     catch(err){ out = {ok:false, error:String(err)}; }
+  } else if (p.action === 'tgTest'){
+    try{
+      var tp=PropertiesService.getScriptProperties(); var tk=tp.getProperty('TELEGRAM_BOT_TOKEN');
+      var tc='-5071211924'; var tpc=tp.getProperty('TELEGRAM_CHAT_ID'); if (tpc && String(tpc).charAt(0)==='-') tc=tpc;
+      if (!tk){ out={ok:false, hasToken:false, chatIdProp:(tpc||'(ไม่ได้ตั้ง)'), chatUsed:tc, error:'ไม่พบ TELEGRAM_BOT_TOKEN ใน Script Properties'}; }
+      else {
+        var rsp=UrlFetchApp.fetch('https://api.telegram.org/bot'+tk+'/sendMessage',{method:'post',contentType:'application/json',payload:JSON.stringify({chat_id:tc,text:'🆘 ทดสอบระบบแจ้งเตือน (tgTest)'}),muteHttpExceptions:true});
+        out={ok:true, hasToken:true, chatIdProp:(tpc||'(ไม่ได้ตั้ง)'), chatUsed:tc, httpCode:rsp.getResponseCode(), tgResponse:rsp.getContentText()};
+      }
+    }catch(err){ out={ok:false, error:String(err)}; }
   } else {
     out = { ok:true, version:IC_VERSION };
     try{ var ss = getSS(); out.spreadsheet = ss.getName(); out.sheets = ss.getSheets().map(function(s){ return s.getName(); }); }
