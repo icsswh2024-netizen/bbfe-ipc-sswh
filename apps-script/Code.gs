@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.14';
+var IC_VERSION='2568-09-28.15';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -118,12 +118,51 @@ function icSaveFile(ss, name, body){
   }
   return {ok:true, version:IC_VERSION, id:id, url:url};
 }
+// แจ้งเตือน Telegram เมื่อมีรายงานใหม่ — หุ้ม try/catch ทั้งก้อน ส่งไม่สำเร็จก็ไม่กระทบการเขียนชีต
+// โทเค็นอ่านจาก Script Properties (TELEGRAM_BOT_TOKEN) เท่านั้น ไม่ฝังในโค้ด
+function icTgNotify(ss, name, rowNum){
+  try{
+    var props = PropertiesService.getScriptProperties();
+    var token = props.getProperty('TELEGRAM_BOT_TOKEN');
+    if (!token) return;
+    var chat = props.getProperty('TELEGRAM_CHAT_ID') || '-5071211924';
+    var sh = ss.getSheetByName(name); if (!sh) return;
+    var rdata = sh.getDataRange().getValues();
+    var hi=-1; for (var i=0;i<Math.min(rdata.length,8);i++){ if (icHcol(rdata[i],'ชื่อบุคลากร')>=0){ hi=i; break; } }
+    if (hi<0 || rowNum-1 < 0 || rowNum-1 >= rdata.length) return;
+    var HH=rdata[hi], row=rdata[rowNum-1];
+    function pick(h){ var c=icHcol(HH,h); return c>=0 ? String(row[c]||'') : ''; }
+    var rec={}; var ji=icHcol(HH,'JSON'); if (ji>=0 && row[ji]){ try{ rec=JSON.parse(row[ji])||{}; }catch(e){} }
+    function g(k,h){ var v=rec[k]; if (v==null || v===''){ v = h?pick(h):''; } if (Array.isArray(v)) v=v.filter(String).join(', '); return String(v||'')||'-'; }
+    function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    var posMap={RN:'พยาบาลวิชาชีพ',PN:'ผู้ช่วยพยาบาล',NA:'พนักงานช่วยเหลือคนไข้',DR:'นายแพทย์',SN:'นักศึกษาพยาบาล',LA:'พนักงานช่วยการพยาบาล',Worker:'พนักงาน/คนงาน'};
+    var posRaw = rec.staffType || pick('ตำแหน่ง'); var pos = posMap[posRaw] || posRaw || '-';
+    var fn=g('staffName','ชื่อบุคลากร'), ln=g('staffName2','นามสกุลบุคลากร');
+    var nm=(fn==='-'?'':fn)+((ln && ln!=='-')?(' '+ln):''); if (!nm) nm='-';
+    var L=[];
+    L.push('🆘 <b>รายงานอุบัติเหตุสัมผัสเชื้อ (รายใหม่)</b>');
+    L.push('👤 '+esc(nm)+' · '+esc(pos)+' · '+esc(g('department','หน่วยงาน')));
+    L.push('🕐 เกิดเหตุ: '+esc(pick('วันที่เกิดเหตุ')||g('incidentDate'))+' '+esc(g('incidentTime','เวลา')));
+    L.push('🩹 ลักษณะ: '+esc(g('sharpType','ลักษณะเหตุ'))+' · '+esc(g('exposureType','เลือด/สารคัดหลั่ง')));
+    L.push('🧪 ผู้ป่วยต้นเหตุ — HIV: '+esc(g('sourceHiv','Anti HIV CLIA'))+' · HBsAg: '+esc(g('sourceHbsAg','HBs Ag'))+' · HCV: '+esc(g('sourceHcv','Anti HCV')));
+    L.push('⏰ ให้ยาป้องกัน (PEP) เร็วที่สุด 1–4 ชม. หลังเกิดเหตุ');
+    L.push('🔗 แถว '+rowNum);
+    var payload={chat_id:chat, text:L.join(String.fromCharCode(10)), parse_mode:'HTML', disable_web_page_preview:true};
+    UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMessage', {method:'post', contentType:'application/json', payload:JSON.stringify(payload), muteHttpExceptions:true});
+  }catch(e){}
+}
+// ทดสอบส่งข้อความเข้ากลุ่มทันที (รันในเอดิเตอร์)
+function testTelegram(){
+  var props = PropertiesService.getScriptProperties();
+  var token = props.getProperty('TELEGRAM_BOT_TOKEN'); var chat = props.getProperty('TELEGRAM_CHAT_ID') || '-5071211924';
+  UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMessage', {method:'post', contentType:'application/json', payload:JSON.stringify({chat_id:chat, text:'🆘 ทดสอบระบบแจ้งเตือน — เชื่อมต่อสำเร็จ', parse_mode:'HTML'}), muteHttpExceptions:true});
+}
 // เปิด URL นี้ในเบราว์เซอร์เพื่อทดสอบ: จะเห็นชื่อชีต + รายชื่อแท็บ + เวอร์ชันโค้ด / รองรับ appendRow ผ่าน JSONP ด้วย
 function doGet(e){
   var p = (e && e.parameter) || {};
   var out;
   if (p.action === 'appendRow'){
-    try{ var vals = JSON.parse(p.payload || '{}'); out = icAppend(getSS(), p.sheet || '01-บันชีรายชื่อ', vals); }
+    try{ var vals = JSON.parse(p.payload || '{}'); var ssG=getSS(); out = icAppend(ssG, p.sheet || '01-บันชีรายชื่อ', vals); if (out && out.ok) icTgNotify(ssG, p.sheet || '01-บันชีรายชื่อ', out.row); }
     catch(err){ out = {ok:false, error:String(err)}; }
   } else if (p.action === 'updateRow'){
     try{ var bu = JSON.parse(p.payload || '{}'); if (p.seq) bu.seq = p.seq; out = icUpdate(getSS(), p.sheet || '01-บันชีรายชื่อ', bu); }
@@ -151,6 +190,7 @@ function doPost(e){
     // append a new incident row to the registry — handled first so it never touches the fields-style header logic below
     if (body.action === 'appendRow'){
       var outA = icAppend(ss, name, body);
+      if (outA && outA.ok) icTgNotify(ss, name, outA.row);
       return ContentService.createTextOutput(JSON.stringify(outA)).setMimeType(ContentService.MimeType.JSON);
     }
     if (body.action === 'updateRow'){
