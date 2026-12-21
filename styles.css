@@ -542,3 +542,21 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
   .header-actions #loginBtn:not(.hidden),.header-actions #logoutBtn:not(.hidden){display:inline-flex!important;padding:11px 14px;font-size:17px;line-height:1}
   .header-actions #loginBtn .io-txt,.header-actions #logoutBtn .io-txt{display:none}
 }
+
+/* ===== แท็บ ICN — ขนาดเท่ากันทั้งกลุ่ม เรียงเป็นกริด ไล่สีตามธีม ===== */
+.icn-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:0 0 20px}
+.icn-tab{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;min-height:56px;padding:13px 16px;border-radius:14px;line-height:1.3;border:1.5px solid var(--line);background:linear-gradient(145deg,#fff,#fff6f7);color:var(--ink);font-weight:600;box-shadow:0 3px 10px rgba(200,16,46,.05);transition:transform .18s cubic-bezier(.2,.9,.3,1.2),box-shadow .18s ease,border-color .18s ease,background .18s ease}
+.icn-tab:hover{border-color:#e0a9b0;color:var(--ink);box-shadow:0 8px 18px rgba(200,16,46,.12);transform:translateY(-2px)}
+.icn-tab.active{background:linear-gradient(135deg,var(--teal),#e5484d);color:#fff;border-color:transparent;box-shadow:0 11px 24px -8px rgba(200,16,46,.6)}
+.icn-tab.active:hover{transform:translateY(-2px);color:#fff}
+@media(max-width:600px){.icn-tabs{grid-template-columns:1fr;gap:9px}.icn-tab{min-height:50px}}
+
+/* ===== ปุ่มหัวฟอร์ม (เอกสารแนบ VCT / ดูใบรายงาน) — เข้าชุดขนาดเท่ากัน ===== */
+.editor-actions{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.editor-actions .btn{white-space:nowrap}
+@media(max-width:780px){
+  .editor-head{flex-wrap:wrap;gap:12px}
+  .editor-titles{flex:1 1 auto;min-width:0}
+  .editor-actions{margin-left:0;flex:1 1 100%;flex-wrap:nowrap;gap:10px}
+  .editor-actions .btn{flex:1 1 0;justify-content:center;min-width:0;padding:11px 12px;font-size:13px}
+}
