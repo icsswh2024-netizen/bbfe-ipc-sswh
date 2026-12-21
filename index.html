@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=193">
+  <link rel="stylesheet" href="styles.css?v=194">
   <style id="pageStyle"></style>
 </head>
 <body>
@@ -129,6 +129,7 @@
           <div class="consent-grid" id="consents"></div>
           <div class="grid cols-2"><label>ประวัติพฤติกรรมเสี่ยง (บุคลากร)<select name="staffRisk"><option value="">เลือก</option><option>มี</option><option>ไม่มี</option><option>ไม่ทราบ</option><option>ไม่ได้ถาม</option></select></label><label>รายละเอียดความเสี่ยง (บุคลากร)<input name="staffRiskDetail"></label></div>
           <label class="wide">วันที่ให้ความยินยอม<input name="consentDate" type="date"></label>
+          <fieldset class="wide"><legend>ความรู้สึกวิตกกังวลต่อสถานการณ์ของตนเองในขณะนี้</legend><div class="choice-grid"><label class="choice"><input type="radio" name="anxietyLevel" value="ไม่เลย"><span><b>ไม่เลย</b></span></label><label class="choice"><input type="radio" name="anxietyLevel" value="มีบ้าง"><span><b>มีบ้าง</b></span></label><label class="choice"><input type="radio" name="anxietyLevel" value="มีค่อนข้างมาก"><span><b>มีค่อนข้างมาก</b></span></label><label class="choice"><input type="radio" name="anxietyLevel" value="มากที่สุด"><span><b>มากที่สุด</b></span></label></div></fieldset>
           <div class="subsection sign-block"><h3>ลงชื่อผู้ให้ความยินยอม</h3><p class="sign-hint">เซ็นชื่อในกรอบด้านล่างด้วยนิ้วหรือเมาส์</p><div class="sign-pad"><canvas id="signPad"></canvas><button type="button" class="btn ghost dark sign-clear" id="signClear">ล้างลายเซ็น</button></div><input type="hidden" name="sign"></div>
           <aside class="notice"><b>ควรให้ยาป้องกันเร็วที่สุด</b><span>ภายใน 1–4 ชั่วโมง และไม่ควรเกิน 48–72 ชั่วโมงหลังเกิดเหตุ</span></aside>
         </div>
@@ -211,6 +212,6 @@
   </nav>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script src="app.js?v=193"></script>
+  <script src="app.js?v=194"></script>
 </body>
 </html>

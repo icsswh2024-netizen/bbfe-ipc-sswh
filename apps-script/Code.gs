@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.19';
+var IC_VERSION='2568-09-28.20';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -170,6 +170,7 @@ function icTgNotify(ss, name, rowNum){
     var srcRisk=g('sourceRisk'), srcRd=rec.sourceRiskDetail;
     if (okv(srcRisk)) L.push('⚠️ พฤติกรรมเสี่ยง: '+esc(srcRisk)+((srcRd&&String(srcRd).trim())?(' — '+esc(srcRd)):''));
     if (okv(g('consentBloodTest'))) L.push('✅ ยินยอมเจาะเลือด: '+esc(g('consentBloodTest')));
+    if (okv(g('anxietyLevel'))) L.push('😟 ความวิตกกังวลต่อสถานการณ์ในขณะนี้: '+esc(g('anxietyLevel')));
     var pepR=g('pepRegimen'); if (okv(pepR)) L.push('💉 การป้องกัน (PEP): '+esc(pepR)+(okv(g('pepOutcome'))?(' · '+esc(g('pepOutcome'))):''));
     L.push('⏰ ให้ยาป้องกัน (PEP) เร็วที่สุด 1–4 ชม. หลังเกิดเหตุ');
     L.push('🔗 <a href="https://icsswh2024-netizen.github.io/bbfe-ipc-sswh/">เปิดระบบเพื่อจัดการต่อ</a>');

@@ -1030,7 +1030,7 @@ const cbcCell = (label,val,unit,cls='') => `<div class="cbc-cell ${cls}"><span c
 const rDparts = v => { if(!rHas(v)) return {d:'',m:'',y:''}; const d=new Date(v+'T00:00:00'); if(isNaN(d)) return {d:'',m:'',y:''}; return {d:d.getDate(), m:THAI_MONTHS[d.getMonth()], y:d.getFullYear()+543}; };
 // Keys already placed by hand in the official Form IC 1 layout. Any sheet key NOT here is a
 // field the user added later — it is auto-appended to the preview so nothing gets lost (realtime).
-const DOC_KEYS = new Set(['department','workGroup','staffName','staffName2','soundex','staffHn','phone','line','age','gender','workYears','workMonths','staffType','staffTypeOther','incidentDate','incidentTime','location','exposureType','sharpType','exposureOther','incidentDescription','bodySite','fingerSite','firstAid','sourceName','sourceHn','sourceHiv','sourceHbsAg','sourceHcv','sourceRisk','sourceRiskDetail','understandsTesting','consentBloodTest','consentHivPep','consentHbvPep','staffRisk','staffRiskDetail','consentDate','sign','hn','staffHiv','staffHbsAg','staffAntiHbs','staffHcv','pepRegimen','pepDose','pepStart','pepHours','pepEnd','pepOutcome','pepDays','pepNote','otherTreatment','noTreatmentReason','hemoglobin','hematocrit','redCellMorphology','plateletCount','wbc','neutrophil','lymphocyte','monocyte','basophil','eosinophil','bandForm','creatinine','sgpt','sgot','follow1Date','follow1Reason','follow1HIV','follow1HCV','follow3Date','follow3Reason','follow3HIV','follow6Date','follow6Reason','follow6HIV','follow6HbsAg','follow6HCV','notes','doctorName']);
+const DOC_KEYS = new Set(['department','workGroup','staffName','staffName2','soundex','staffHn','phone','line','age','gender','workYears','workMonths','staffType','staffTypeOther','incidentDate','incidentTime','location','exposureType','sharpType','exposureOther','incidentDescription','bodySite','fingerSite','firstAid','sourceName','sourceHn','sourceHiv','sourceHbsAg','sourceHcv','sourceRisk','sourceRiskDetail','understandsTesting','consentBloodTest','consentHivPep','consentHbvPep','staffRisk','staffRiskDetail','anxietyLevel','consentDate','sign','hn','staffHiv','staffHbsAg','staffAntiHbs','staffHcv','pepRegimen','pepDose','pepStart','pepHours','pepEnd','pepOutcome','pepDays','pepNote','otherTreatment','noTreatmentReason','hemoglobin','hematocrit','redCellMorphology','plateletCount','wbc','neutrophil','lymphocyte','monocyte','basophil','eosinophil','bandForm','creatinine','sgpt','sgot','follow1Date','follow1Reason','follow1HIV','follow1HCV','follow3Date','follow3Reason','follow3HIV','follow6Date','follow6Reason','follow6HIV','follow6HbsAg','follow6HCV','notes','doctorName']);
 function extraFieldsBlock(r){
   const rows = Object.entries(FIELD_CFG||{})
     .filter(([k,c]) => c && c.type!=='section' && !DOC_KEYS.has(k) && !SOURCE_KEYS.has(k) && !/Other$/.test(k))
@@ -1114,6 +1114,8 @@ function docPage1(r){
     +   crow('บุคลากรฯ ยินดีรับการรักษาเบื้องต้นเพื่อป้องกันเชื้อ HIV', r.consentHivPep)
     +   crow('บุคลากรฯ ยินดีรับการรักษาเบื้องต้นเพื่อป้องกันเชื้อ Hepatitis B', r.consentHbvPep)
     + `</div>`
+    + `<div class="ln">${t('ความรู้สึกวิตกกังวลต่อสถานการณ์ของตนเองในขณะนี้')}</div>`
+    + `<div class="ln in1 nowrap"><span class="opt">${ck(eq(r.anxietyLevel,'ไม่เลย'))} ไม่เลย</span><span class="opt">${ck(eq(r.anxietyLevel,'มีบ้าง'))} มีบ้าง</span><span class="opt">${ck(eq(r.anxietyLevel,'มีค่อนข้างมาก'))} มีค่อนข้างมาก</span><span class="opt">${ck(eq(r.anxietyLevel,'มากที่สุด'))} มากที่สุด</span></div>`
     + `<div class="sig-row">`
     +   `<div class="sig-col"><div class="sig-sign">${sigSrc(r.sign)?`<img src="${sigSrc(r.sign)}" alt="">`:''}</div><div class="sig-cap">ลงชื่อ ............................................. (บุคลากร)</div><div class="sig-cap">( ${has(fullName)?esc(fullName):'............................................'} )</div><div class="sig-cap">วันที่ ${cd.d||'.....'} / ${cd.m||'..........'} / ${cd.y||'........'}</div></div>`
     +   `<div class="sig-col"><div class="sig-sign"></div><div class="sig-cap">ลงชื่อ ............................................. (แพทย์ผู้ดูแล)</div><div class="sig-cap">( ${has(r.doctorName)?esc(r.doctorName):'............................................'} )</div><div class="sig-cap">&nbsp;</div></div>`
@@ -1932,7 +1934,7 @@ async function updateRecordInSheet(r){
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.19';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.20';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -2104,6 +2106,7 @@ function icTgNotify(ss, name, rowNum){
     var srcRisk=g('sourceRisk'), srcRd=rec.sourceRiskDetail;
     if (okv(srcRisk)) L.push('⚠️ พฤติกรรมเสี่ยง: '+esc(srcRisk)+((srcRd&&String(srcRd).trim())?(' — '+esc(srcRd)):''));
     if (okv(g('consentBloodTest'))) L.push('✅ ยินยอมเจาะเลือด: '+esc(g('consentBloodTest')));
+    if (okv(g('anxietyLevel'))) L.push('😟 ความวิตกกังวลต่อสถานการณ์ในขณะนี้: '+esc(g('anxietyLevel')));
     var pepR=g('pepRegimen'); if (okv(pepR)) L.push('💉 การป้องกัน (PEP): '+esc(pepR)+(okv(g('pepOutcome'))?(' · '+esc(g('pepOutcome'))):''));
     L.push('⏰ ให้ยาป้องกัน (PEP) เร็วที่สุด 1–4 ชม. หลังเกิดเหตุ');
     L.push('🔗 <a href="https://icsswh2024-netizen.github.io/bbfe-ipc-sswh/">เปิดระบบเพื่อจัดการต่อ</a>');
