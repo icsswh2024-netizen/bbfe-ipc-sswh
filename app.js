@@ -926,7 +926,7 @@ function renderDashboard(query='') {
   const overdueN = followable ? followSrc.filter(r=>{const fd=followDue(r);return fd&&fd.state==='overdue'&&inFollowWorklist(r);}).length : 0;
   const soonN = followable ? followSrc.filter(r=>{const fd=followDue(r);return fd&&fd.state==='soon'&&inFollowWorklist(r);}).length : 0;
   if(followable && followOnly){ items = followSrc.filter(inFollowWorklist).sort((a,b)=>followDue(a).days-followDue(b).days); }  // โหมดไล่นัด: ข้ามตัวกรองปีงบ
-  else if(statsOn){ items = items.filter(matchStatsF); }
+  // 🅰️ รายการทะเบียน/แอดมิน แสดง "ทุกรายการ" เสมอ (ไม่ผูกตัวกรองปีงบที่ซ่อนในแดชบอร์ด) — ตัวกรองมีผลเฉพาะกราฟสถิติ
   const ftg=$('#followToggle'); if(ftg){ ftg.classList.toggle('hidden',!followable); ftg.classList.toggle('active',followOnly); ftg.textContent = followOnly ? '📋 แสดงทั้งหมด' : `📅 ไล่นัดติดตาม${overdueN?` (เลยกำหนด ${overdueN})`:(soonN?` (ใกล้ถึง ${soonN})`:'')}`; }
   const q=query.trim().toLowerCase();
   const filtered=items.filter(r=>[r.staffName,r.staffHn,r.soundex,r.location,r.incidentDescription].join(' ').toLowerCase().includes(q));
