@@ -235,6 +235,7 @@ async function loadRegistryFromSheet(){
       // ลบสำเนาในเครื่องที่ขึ้นชีตแล้ว (ไม่ให้ค้าง/ซ้ำ) → ให้ "ดึงจากชีตหลังบ้าน" เป็นหลัก ไม่จำจาก local
       try{ const impKeys=new Set(recs.map(recKey).filter(Boolean)); const impById={}; recs.forEach(x=>{ impById[x.id]=x; }); const loc=records();
         const keep=loc.filter(r=>{ const id=String(r.id||'');
+          if(isCleanableLocal(r)) return false;   // ล้างรายการว่าง/ข้อมูลตัวอย่างที่ค้างในเครื่องทิ้ง
           if(id.indexOf('sheet-')===0){   // ฉบับแก้ไขในเครื่อง — ปล่อยทิ้งเมื่อชีตอัปเดตตามทันแล้ว แล้วใช้ของชีตแทน
             const imp=impById[id];
             return !(imp && String(imp.updatedAt||'') >= String(r.updatedAt||''));
@@ -256,6 +257,10 @@ function startSheetSync(){
 }
 // กุญแจระบุเรคคอร์ด (ชื่อ+นามสกุล+วันเวลา+HN) ใช้จับคู่ว่าเรคคอร์ดในเครื่อง = เรคคอร์ดในชีตแล้ว
 function recKey(r){ const nm=String(r.staffName||'').trim(), hn=String(r.staffHn||'').trim(); if(!nm && !hn) return ''; return [nm, String(r.staffName2||'').trim(), String(r.incidentDate||'').trim(), String(r.incidentTime||'').trim(), hn].join('|').toLowerCase(); }
+// รายการ "ขยะ" ที่ไม่ควรแสดง: ว่างเปล่า (ไม่มีชื่อ/HN/soundex) หรือเป็นข้อมูลตัวอย่างทดสอบ
+function isJunkRec(r){ return !String(r.staffName||'').trim() && !String(r.staffHn||'').trim() && !String(r.soundex||'').trim(); }
+function isDemoRec(r){ const n=String(r.staffName||'').trim(), s=String(r.staffName2||'').trim(); return s==='ใจดี' && (n==='สมหญิง'||n==='สมชาย'); }
+function isCleanableLocal(r){ return isJunkRec(r) || isDemoRec(r); }   // รายการในเครื่องที่ควรล้างทิ้ง
 // รายการทั้งหมด: ยึด "ชีต" เป็นหลัก (ทุกเครื่องเห็นตรงกัน) + ทับด้วยฉบับแก้ไขในเครื่อง (id sheet-N)
 // + เรคคอร์ดใหม่ในเครื่องที่ "ยังไม่ขึ้นชีต" เท่านั้น (พอขึ้นชีตแล้วใช้ฉบับชีต ไม่ค้าง/ไม่ซ้ำ)
 function allRecords(){
@@ -909,7 +914,7 @@ function statsReportHtml(){
   </div>`;
 }
 function renderDashboard(query='') {
-  let items = allRecords().sort((a,b)=>(b.incidentDate||'').localeCompare(a.incidentDate||''));
+  let items = allRecords().filter(r=>!isJunkRec(r) && !isDemoRec(r)).sort((a,b)=>(b.incidentDate||'').localeCompare(a.incidentDate||'')); // ซ่อนรายการว่าง/ข้อมูลตัวอย่าง ทุกเครื่อง
   if(dashMode==='icn') items = items.filter(r=>icnPending(r)); // ICN: แสดงทุกรายที่ยังไม่กรอกส่วนที่ 4 (รวมรายที่บันทึกจากเครื่องอื่น/ดึงจากชีต)
   // ตัวกรองวิเคราะห์ (ปีงบ/หน่วยงาน/ตำแหน่ง/เพศ/อายุ) ใช้กับตาราง+กราฟในหน้าทะเบียน/แอดมิน
   const statsOn = (dashMode==='records'||dashMode==='admin');
