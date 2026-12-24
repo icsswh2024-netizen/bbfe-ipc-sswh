@@ -1176,7 +1176,7 @@ function pushNewToSheet(data){
   appendRecordToSheet(data).then(res=>{
     if (res.ok || res.unverified) setTimeout(loadRegistryFromSheet, 4000);   // ดึงกลับจากชีตเพื่อให้ทุกเครื่องเห็นตรงกัน + เลิกค้างสำเนาในเครื่อง
     if (res.ok) popup('✅ บันทึกเรียบร้อย', 'ok');
-    else if (res.skipped) { /* ยังไม่ได้ตั้งค่า URL — เงียบไว้ */ }
+    else if (res.skipped) popup('✅ บันทึกในเครื่องแล้ว\n\n(ยังไม่ได้เชื่อมต่อทะเบียนกลาง)', 'ok');
     else if (res.unverified) popup('✅ บันทึกเรียบร้อย', 'ok');
     else { APPENDED_IDS.delete(data.id); popup('⚠️ บันทึกไม่สำเร็จ\n\nกรุณาลองใหม่อีกครั้ง', 'error'); }
   }).catch(e=>{ APPENDED_IDS.delete(data.id); });
@@ -1201,7 +1201,7 @@ function pushUpdateToSheet(data){
   updateRecordInSheet(data).then(res=>{
     if (res.ok || res.unverified) setTimeout(loadRegistryFromSheet, 4000);   // ดึงกลับให้ทุกเครื่องเห็นการแก้ไขตรงกัน
     if (res.ok) popup('✅ บันทึกเรียบร้อย', 'ok');
-    else if (res.skipped) { /* เงียบ */ }
+    else if (res.skipped) popup('✅ บันทึกในเครื่องแล้ว\n\n(ยังไม่ได้เชื่อมต่อทะเบียนกลาง)', 'ok');
     else if (res.unverified) popup('✅ บันทึกเรียบร้อย', 'ok');
     else popup('⚠️ บันทึกไม่สำเร็จ\n\nกรุณาลองใหม่อีกครั้ง', 'error');
   }).catch(()=>{});
@@ -1619,7 +1619,7 @@ function validateRequired(){ const list=[], seen=new Set(), seenLabel=new Set();
 form.onsubmit=async e=>{e.preventDefault();
   const miss=validateRequired();
   if(miss.list.length){ if(miss.first){ miss.first.scrollIntoView({block:'center',behavior:'smooth'}); miss.first.classList.add('field-missing'); setTimeout(()=>miss.first.classList.remove('field-missing'),2400); try{miss.first.focus({preventScroll:true});}catch(e){} } const shown=miss.list.slice(0,12); const more=miss.list.length-shown.length; popup('กรอกข้อมูลไม่ครบ กรุณากรอกให้ครบ:\n• '+shown.join('\n• ')+(more>0?`\n…และอีก ${more} รายการ`:''),'warn'); return; }
-  const data=formDataObject(); if(data.consentBloodTest==='ใช่'){ const ex=data.id?records().find(x=>x.id===data.id):null; if(!ex||!hasVct(ex)){ if(await confirmDialog('บุคลากรยินยอมให้ตรวจเลือด แต่ยังไม่ได้บันทึกเอกสารแนบ VCT ต้องการกรอกเอกสารแนบ VCT ตอนนี้หรือไม่?',{kind:'ask',yes:'กรอก VCT ตอนนี้',no:'ข้ามไปก่อน'})){ openVctFromEditor(); return; } } } pendingSave=data; $('#warnDialog').showModal();};
+  const data=formDataObject(); if(formMode==='staff' && data.consentBloodTest==='ใช่'){ const ex=data.id?records().find(x=>x.id===data.id):null; if(!ex||!hasVct(ex)){ if(await confirmDialog('บุคลากรยินยอมให้ตรวจเลือด แต่ยังไม่ได้บันทึกเอกสารแนบ VCT ต้องการกรอกเอกสารแนบ VCT ตอนนี้หรือไม่?',{kind:'ask',yes:'กรอก VCT ตอนนี้',no:'ข้ามไปก่อน'})){ openVctFromEditor(); return; } } } pendingSave=data; $('#warnDialog').showModal();};
 $('#warnCancel').onclick=()=>{ $('#warnDialog').close(); pendingSave=null; };
 function fitPreview(){ const vp=$('.a4-viewport'); if(!vp)return; const avail=vp.clientWidth-20; vp.querySelectorAll('.a4-page,.a5-page').forEach(pg=>{ const w=pg.classList.contains('a5-page')?(pg.classList.contains('land')?794:559):794; const s=Math.min(1, avail/w); const h=pg.offsetHeight; pg.style.zoom=''; if(s>=1){ pg.style.transform=''; pg.style.margin='0 auto 18px'; return; } pg.style.transformOrigin='top left'; pg.style.transform=`scale(${s})`; const gap=18; pg.style.marginTop='0'; pg.style.marginRight=`${-(w*(1-s))}px`; pg.style.marginBottom=`${gap-(h*(1-s))}px`; pg.style.marginLeft=`${Math.max(0,(avail-w*s)/2)}px`; }); }
 // preview dialog states: 'save' (edit + confirm), 'ref' (read-only close), 'report' (edit + print/PDF + close)
@@ -1849,6 +1849,17 @@ function registryRowArray(r){
   if(Object.keys(vb).length) set(VCTSIGN_COL,0,JSON.stringify(vb));
   return arr;
 }
+// แนบคอลัมน์ระบบ (JSON + ลายเซ็น + ลายเซ็นVCT) เข้ากับ rowValues/headers เสมอ แม้ชีตยังไม่มีคอลัมน์
+// เซิร์ฟเวอร์สร้างคอลัมน์ให้เองตอน append และจับคู่ตามชื่อ — กันลายเซ็น/JSON หลุดในเส้นทาง positional
+function withSystemCols(rc, rowArr){
+  const H=REGISTRY_HEADERS.slice(), rv=rowArr.slice();
+  const put=(col,val)=>{ if(val==null||val==='')return; const i=H.indexOf(col); if(i>=0){ rv[i]=val; } else { H.push(col); rv.push(val); } };
+  put('JSON', fullRecordJson(rc));
+  if(sigSrc(rc.sign)) put(SIGN_COL, rc.sign);
+  const vb={}; Object.keys(rc).forEach(k=>{ if((k==='counselorSign'||/^witnessSign/.test(k)) && sigSrc(rc[k])) vb[k]=rc[k]; });
+  if(Object.keys(vb).length) put(VCTSIGN_COL, JSON.stringify(vb));
+  return {rowValues:rv, headers:H};
+}
 // เรียก Apps Script แบบ JSONP GET (อ่านผลข้ามโดเมนได้จริง ไม่ติด CORS)
 function jsonpGet(url, params, timeout){ return new Promise(res=>{ const cb='__ic_cb_'+Date.now()+'_'+Math.floor(Math.random()*1e6); const s=document.createElement('script'); let done=false; const fin=v=>{ if(done)return; done=true; try{delete window[cb];}catch(e){} s.remove(); res(v); }; window[cb]=d=>fin(d); s.onerror=()=>fin(null); const qs=Object.keys(params).map(k=>encodeURIComponent(k)+'='+encodeURIComponent(params[k])).join('&'); s.src=url+(url.includes('?')?'&':'?')+qs+'&callback='+cb+'&t='+Date.now(); document.body.appendChild(s); setTimeout(()=>fin(null), timeout||15000); }); }
 // ชื่อคอลัมน์เก็บรูปลายเซ็นแยกต่างหาก (แต่ละเซลล์เก็บได้สูงสุด ~50,000 ตัวอักษร) — ไม่ถูกตัดแม้ JSON ใหญ่
@@ -1893,7 +1904,7 @@ async function appendRecordToSheet(r){ const url=getSheetHook(); if(!url) return
   // เขียนแบบอิงตำแหน่งคอลัมน์จริง (ครบทุกช่อง รองรับหัวคอลัมน์ซ้ำ) ถ้ารู้หัวคอลัมน์แล้ว
   const rowArr=registryRowArray(rc);
   let payloadObj;
-  if(rowArr){ payloadObj={rowValues:rowArr, headers:REGISTRY_HEADERS}; }
+  if(rowArr){ payloadObj=withSystemCols(rc, rowArr); }
   else {   // fallback: ยังไม่โหลดหัวคอลัมน์ → เขียนตามชื่อ (เฉพาะคอลัมน์ไม่ซ้ำ) เหมือนเดิม
     const vals=registryValuesOf(rc), slim={}; Object.keys(vals).forEach(k=>{ if(String(vals[k]).trim()!=='') slim[k]=vals[k]; });
     slim['JSON']=fullRecordJson(rc);
@@ -1922,7 +1933,7 @@ async function updateRecordInSheet(r){
   for(const k of Object.keys(rc)){ if(isSignKey(k) && typeof rc[k]==='string' && rc[k].indexOf('data:image')===0){ try{ rc[k]=await shrinkImageDataUrl(rc[k],340,'image/png'); }catch(e){} } }
   const rowArr=registryRowArray(rc);
   let payloadObj;
-  if(rowArr){ payloadObj={rowValues:rowArr, headers:REGISTRY_HEADERS}; }
+  if(rowArr){ payloadObj=withSystemCols(rc, rowArr); }
   else { const vals=registryValuesOf(rc), slim={}; Object.keys(vals).forEach(k=>{ if(String(vals[k]).trim()!=='') slim[k]=vals[k]; }); slim['JSON']=fullRecordJson(rc); if(sigSrc(rc.sign)) slim[SIGN_COL]=rc.sign; payloadObj={values:slim}; }
   payloadObj.row=Number(row);                         // อ้างอิงเลขแถวจริง (ไม่ซ้ำ)
   payloadObj.verifyName=String(orig.staffName||rc.staffName||'').trim();   // ตรวจชื่อแถวก่อนเขียน กันทับผิดคน
