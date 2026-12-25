@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.20';
+var IC_VERSION='2568-09-28.21';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -195,7 +195,10 @@ function doGet(e){
     try{ var bu = JSON.parse(p.payload || '{}'); if (p.seq) bu.seq = p.seq; out = icUpdate(getSS(), p.sheet || '01-บันชีรายชื่อ', bu); }
     catch(err){ out = {ok:false, error:String(err)}; }
   } else if (p.action === 'saveFile'){
-    try{ var bf = JSON.parse(p.payload || '{}'); out = icSaveFile(getSS(), p.sheet || '01-บันชีรายชื่อ', bf); }
+    try{ var bf = JSON.parse(p.payload || '{}'); out = icSaveFile(getSS(), p.sheet || '01-บันชีรายชื่อ', bf); if (bf.uploadId){ try{ CacheService.getScriptCache().put('up_'+bf.uploadId, JSON.stringify(out), 300); }catch(e){} } }
+    catch(err){ out = {ok:false, error:String(err)}; }
+  } else if (p.action === 'fileResult'){
+    try{ var fr = CacheService.getScriptCache().get('up_'+(p.uploadId||'')); out = fr ? JSON.parse(fr) : {pending:true}; }
     catch(err){ out = {ok:false, error:String(err)}; }
   } else if (p.action === 'tgTest'){
     try{
@@ -236,6 +239,7 @@ function doPost(e){
     }
     if (body.action === 'saveFile'){
       var outF = icSaveFile(ss, name, body);
+      if (body.uploadId){ try{ CacheService.getScriptCache().put('up_'+body.uploadId, JSON.stringify(outF), 300); }catch(e){} }
       return ContentService.createTextOutput(JSON.stringify(outF)).setMimeType(ContentService.MimeType.JSON);
     }
 

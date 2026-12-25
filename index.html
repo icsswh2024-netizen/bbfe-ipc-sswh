@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=197">
+  <link rel="stylesheet" href="styles.css?v=198">
   <style id="pageStyle"></style>
 </head>
 <body>
@@ -143,6 +143,12 @@
           </div>
           <div class="subsection"><h3>การรักษาอื่น / กรณีไม่ได้รับยา</h3><div class="grid"><label>การรักษาอื่น ๆ<input name="otherTreatment"></label><label>เหตุผลที่ไม่ได้รับการรักษา<input name="noTreatmentReason"></label></div></div>
           <div class="subsection"><h3>ผล CBC และการทำงานของตับ/ไต เมื่อเริ่มยา</h3><div class="grid cols-2" id="baselineLabs"></div></div>
+          <div class="subsection attach-block">
+            <h3>เอกสารแนบ (JPG / PDF / ภาพถ่าย / ปรินต์สกรีน)</h3>
+            <div id="attachList" class="attach-list"></div>
+            <label class="btn ghost dark attach-add">+ เพิ่มเอกสารแนบ<input type="file" id="attachInput" accept="image/*,application/pdf" multiple hidden></label>
+            <small class="attach-hint">ไฟล์จะถูกอัปโหลดเก็บใน Google Drive (โฟลเดอร์ IC-อุบัติเหตุ-ไฟล์แนบ) และแสดงในพรีวิว/รายงานทุกครั้ง</small>
+          </div>
         </div>
 
         <div class="form-page" data-page="4">
@@ -212,6 +218,6 @@
   </nav>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script src="app.js?v=197"></script>
+  <script src="app.js?v=198"></script>
 </body>
 </html>
