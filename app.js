@@ -2004,7 +2004,7 @@ async function updateRecordInSheet(r){
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.22';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.23';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -2123,6 +2123,12 @@ function icSaveFile(ss, name, body){
       var cc=icHcol(HH, body.column); if (L.row>0 && cc>=0) L.sh.getRange(L.row, cc+1).setValue(url); }
   }
   return {ok:true, version:IC_VERSION, id:id, url:url};
+}
+// รันฟังก์ชันนี้ครั้งเดียวในตัวแก้ไข Apps Script เพื่ออนุมัติสิทธิ์เข้าถึง Google Drive (จำเป็นสำหรับเก็บไฟล์แนบ)
+function authorizeDrive(){
+  var it = DriveApp.getFoldersByName('IC-อุบัติเหตุ-ไฟล์แนบ');
+  var folder = it.hasNext() ? it.next() : DriveApp.createFolder('IC-อุบัติเหตุ-ไฟล์แนบ');
+  return 'OK: ' + folder.getName() + ' (' + folder.getId() + ')';
 }
 // แจ้งเตือน Telegram เมื่อมีรายงานใหม่ — หุ้ม try/catch ทั้งก้อน ส่งไม่สำเร็จก็ไม่กระทบการเขียนชีต
 // โทเค็นอ่านจาก Script Properties (TELEGRAM_BOT_TOKEN) เท่านั้น ไม่ฝังในโค้ด
