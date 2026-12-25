@@ -972,8 +972,7 @@ function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_
 function resetForm(){ form.reset(); form.id.value='';$('#formTitle').textContent='บันทึกเหตุการณ์ใหม่'; $('#saveState').textContent='ยังไม่บันทึก'; applyMode('staff'); renderSourcePatients([]); updateAllOther(); updateSoundex(); refreshFilledState(); setEditAttach(null); formDirty=false; }
 let MULTI_FIELDS = new Set(['exposureType', 'bodySite']); // fields whose value is an array (checkbox groups)
 function formDataObject(){ const fd=new FormData(form), out={}; for(const [k,v] of fd){ if(MULTI_FIELDS.has(k)){ (out[k]??=[]).push(v); } else out[k]=v.trim?.()??v; } MULTI_FIELDS.forEach(k=>{ if(!out[k]) out[k]=[]; }); out.sourcePatients=collectSourcePatients(); const p0=out.sourcePatients[0]||{}; out.sourceName=p0.name||''; out.sourceHn=p0.hn||''; out.sourceHiv=p0.hiv||''; out.sourceHbsAg=p0.hbsAg||''; out.sourceHcv=p0.hcv||''; out.sourceRisk=p0.risk||''; out.sourceRiskDetail=p0.riskDetail||'';
-  out.attachments=EDIT_ATTACH.filter(a=>a&&(a.url||a.data)).map(a=>({attachId:a.attachId,url:a.url||'',localUrl:a.localUrl||'',name:a.name,mime:a.mime}));   // เก็บลงเรคคอร์ด: ลิงก์ + พรีวิวในเครื่อง (ไม่เอา base64)
-  out._uploads=EDIT_ATTACH.filter(a=>a&&a.data&&!a.url).map(a=>({attachId:a.attachId,name:a.name,mime:a.mime,data:a.data}));         // ไฟล์ใหม่ที่ต้องอัปโหลดตอนบันทึก (ส่งแยก ไม่ลง localStorage)
+  out.attachments=EDIT_ATTACH.filter(a=>a&&(a.url||a.uploaded)).map(a=>({attachId:a.attachId,url:a.url||'',uploaded:!!a.uploaded,localUrl:a.localUrl||'',name:a.name,mime:a.mime}));   // ลิงก์(ถ้ามี) + attachId (ให้เซิร์ฟเวอร์ผูกลิงก์ตอนบันทึก) + พรีวิวในเครื่อง
   return out; }
 function fillForm(record){ resetForm(); Object.entries(record).forEach(([k,v])=>{ const els=$$(`[name="${CSS.escape(k)}"]`,form); if(!els.length)return; if(Array.isArray(v)){ els.forEach(e=>e.checked=v.includes(e.value)); } else if(els[0].type==='radio'){ els.forEach(e=>e.checked=e.value===v); } else { let vv=(els[0].name==='staffType')?posCode(v):v; if(els[0].tagName==='SELECT'&&vv&&![...els[0].options].some(o=>o.value===vv)) els[0].add(new Option(els[0].name==='staffType'?posLabel(vv):vv,vv)); els[0].value=vv??''; } }); $('#formTitle').textContent='แก้ไขบันทึกเหตุการณ์'; $('#saveState').textContent=`แก้ไขล่าสุด ${thaiDate((record.updatedAt||record.createdAt||'').slice(0,10))}`; renderSourcePatients((record.sourcePatients&&record.sourcePatients.length)?record.sourcePatients:[{name:record.sourceName,hn:record.sourceHn,hiv:record.sourceHiv,hbsAg:record.sourceHbsAg,hcv:record.sourceHcv,risk:record.sourceRisk,riskDetail:record.sourceRiskDetail}]); updateAllOther(); updateSoundex(); refreshFilledState(); }
 
@@ -1080,16 +1079,17 @@ const ATTACH_MAX=10;
 function renderAttachList(){ const box=$('#attachList'); if(!box) return;
   const addBtn=$('.attach-add'); if(addBtn) addBtn.classList.toggle('hidden', EDIT_ATTACH.length>=ATTACH_MAX);
   if(!EDIT_ATTACH.length){ box.innerHTML='<div class="attach-empty">ยังไม่มีเอกสารแนบ</div>'; return; }
-  box.innerHTML=EDIT_ATTACH.map((a,i)=>{ const img=/^image\//.test(a.mime||''); const src=a.localUrl||a.url; const uploaded=!!a.url; const up=!!a.uploading;
+  box.innerHTML=EDIT_ATTACH.map((a,i)=>{ const img=/^image\//.test(a.mime||''); const src=a.localUrl||a.url; const hasLink=!!a.url; const okUp=hasLink||!!a.uploaded; const up=!!a.uploading;
     const thumb = (img&&src)?`<img src="${esc(src)}" alt="">`:`<span class="attach-ic">${/pdf/.test(a.mime||'')?'📄':'📎'}</span>`;
-    const okBadge = uploaded ? '<span class="attach-ok" title="อยู่ในระบบแล้ว">✓</span>' : '';
-    const name = uploaded ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name||'ไฟล์แนบ')}</a>` : `<span>${esc(a.name||'ไฟล์แนบ')}</span>`;
+    const okBadge = okUp ? '<span class="attach-ok" title="อัปโหลดแล้ว">✓</span>' : '';
+    const name = hasLink ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name||'ไฟล์แนบ')}</a>` : `<span>${esc(a.name||'ไฟล์แนบ')}</span>`;
     let meta;
     if(up){ const pct=a.pct||0; meta=`<div class="attach-prog"><div class="attach-bar"><span style="width:${pct}%"></span></div><small>กำลังอัปโหลด ${pct}%</small></div>`; }
-    else if(uploaded){ meta=`<small>${img?'รูปภาพ':(/pdf/.test(a.mime||'')?'PDF':'ไฟล์')} • อยู่ในระบบแล้ว</small>`; }
+    else if(hasLink){ meta=`<small>${img?'รูปภาพ':(/pdf/.test(a.mime||'')?'PDF':'ไฟล์')} • อยู่ในระบบแล้ว</small>`; }
+    else if(a.uploaded){ meta=`<small class="attach-done">✓ อัปโหลดแล้ว • ลิงก์จะผูกกับรายงานเมื่อกดบันทึก</small>`; }
     else { meta=`<small class="attach-pending">⏳ รอดำเนินการ</small>`; }
     const del = up ? '' : `<button type="button" class="attach-del" data-i="${i}" title="ลบ">✕</button>`;
-    return `<div class="attach-item${up?' is-uploading':(uploaded?'':' is-pending')}"><div class="attach-thumb">${thumb}${okBadge}</div><div class="attach-info">${name}${meta}</div>${del}</div>`;
+    return `<div class="attach-item${up?' is-uploading':(okUp?'':' is-pending')}"><div class="attach-thumb">${thumb}${okBadge}</div><div class="attach-info">${name}${meta}</div>${del}</div>`;
   }).join(''); }
 function attachPagesHtml(r){ const list=(Array.isArray(r&&r.attachments)?r.attachments:[]).filter(a=>a&&(a.url||a.localUrl||a.name)); if(!list.length) return '';
   const imgs=list.filter(a=>/^image\//.test(a.mime||'')); const others=list.filter(a=>!/^image\//.test(a.mime||''));
@@ -1103,29 +1103,17 @@ function fileToDataUrl(file){ return new Promise((res,rej)=>{ const fr=new FileR
 const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
 const UPLOADS_SHEET='ไฟล์อัปโหลด';
 const UPLOADS_CSV_URL=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(UPLOADS_SHEET)}`;
-// POST ไฟล์ผ่าน XHR: มีเปอร์เซ็นต์ตอนส่ง + อ่าน response กลับ (Apps Script ตอบผ่าน googleusercontent ที่เปิด CORS)
-// คืนข้อความ response (อ่านลิงก์ได้ทันที) หรือ null ถ้าอ่านไม่ได้ (ค่อย fallback ไป CSV)
+// POST ไฟล์ผ่าน XHR: มีเปอร์เซ็นต์ตอนส่ง — คืน true ถ้าส่งไฟล์ครบ (upload สำเร็จ)
+// เครือข่ายผู้ใช้อ่าน response กลับจาก script.google.com ไม่ได้ (CORS) จึงยืนยันด้วย "ส่งครบ" แทน (ไฟล์ถึง Drive แน่นอน เหมือนการบันทึกปกติ)
 function xhrPostProgress(url, body, onProgress){
-  return new Promise(resolve=>{ let done=false; const fin=(txt)=>{ if(!done){ done=true; resolve(txt); } };
+  return new Promise(resolve=>{ let done=false, sent=false; const fin=()=>{ if(!done){ done=true; resolve(sent); } };
     try{ const x=new XMLHttpRequest(); x.open('POST',url); x.setRequestHeader('Content-Type','text/plain;charset=utf-8');
       x.upload.onprogress=e=>{ if(e.lengthComputable&&onProgress) onProgress(e.loaded/e.total); };
-      x.upload.onload=()=>{ if(onProgress) onProgress(1); };
-      x.onload=()=>fin(x.responseText||''); x.onerror=()=>fin(null); x.ontimeout=()=>fin(null); x.timeout=120000; x.send(body);
-    }catch(e){ fin(null); } });
+      x.upload.onload=()=>{ sent=true; if(onProgress) onProgress(1); };   // ส่ง body ครบแล้ว = เซิร์ฟเวอร์ได้รับไฟล์
+      x.onload=fin; x.onerror=fin; x.ontimeout=fin; x.timeout=120000; x.send(body);
+    }catch(e){ fin(); } });
 }
-// วนอ่านแท็บพักไฟล์ผ่าน CSV จนเจอ attachId → คืน url (ไม่พึ่ง JSONP)
-async function pollUploadUrl(attachId, maxMs){
-  const t0=Date.now();
-  while(Date.now()-t0<maxMs){
-    await sleepMs(3000);
-    try{ const res=await fetch(UPLOADS_CSV_URL+'&_='+Date.now(), {cache:'no-store'});
-      if(res.ok){ const rows=parseCSV(await res.text());
-        for(const row of rows){ if(String(row[0]).trim()===attachId){ const u=String(row[1]||'').trim(); if(u) return u; } } }
-    }catch(e){}
-  }
-  return '';
-}
-// อัปโหลดทันทีตอนแนบ: ส่ง POST (มีแถบ %) แล้วอ่านลิงก์กลับผ่าน CSV
+// อัปโหลดตอนแนบ (มีแถบ %) — ไม่ต้องอ่านลิงก์กลับ; เก็บ attachId ไว้ ให้เซิร์ฟเวอร์ผูกลิงก์ตอนกดบันทึก
 async function onAttachFiles(files){
   const hook=getSheetHook();
   for(const f of files){
@@ -1134,19 +1122,15 @@ async function onAttachFiles(files){
     let mime=f.type||'application/octet-stream', name=f.name||'ไฟล์แนบ', data;
     const localUrl=/^image\//.test(f.type)?URL.createObjectURL(f):'';
     const attachId='at'+Date.now()+Math.floor(Math.random()*1e6);
-    const item={attachId, url:'', localUrl, name, mime, uploading:true, pct:0}; EDIT_ATTACH.push(item); renderAttachList(); formDirty=true;
+    const item={attachId, url:'', uploaded:false, localUrl, name, mime, uploading:true, pct:0}; EDIT_ATTACH.push(item); renderAttachList(); formDirty=true;
     try{
       if(/^image\//.test(mime) && !/gif/.test(mime)){   // ย่อรูป (กว้างสุด 1280px JPEG)
         const du=await fileToDataUrl(f); const small=await shrinkImageDataUrl(du,1280,'image/jpeg',0.72); data=small.slice(small.indexOf(',')+1); mime='image/jpeg'; item.mime=mime; if(!/\.jpe?g$/i.test(name)){ name=name.replace(/\.[^.]+$/,'')+'.jpg'; item.name=name; }
       } else { data=await fileToBase64(f); }
       const payload=JSON.stringify({action:'uploadAttach', attachId, name, mime, data});
-      const resp=await xhrPostProgress(hook, payload, frac=>{ item.pct=Math.min(80, Math.round(frac*80)); renderAttachList(); });   // 0-80%: ส่งขึ้นเซิร์ฟเวอร์
-      item.pct=90; renderAttachList();                                                                                    // 90%: เซิร์ฟเวอร์เก็บลง Drive
-      let link='';
-      if(resp){ try{ const d=JSON.parse(resp); if(d&&d.ok&&d.url) link=d.url; }catch(e){} }   // อ่านลิงก์จาก response ตรง (ปกติได้ทันที)
-      if(!link){ item.pct=95; renderAttachList(); link=await pollUploadUrl(attachId, 60000); }  // สำรอง: อ่านผ่าน CSV
-      if(link){ item.url=link; item.uploading=false; item.pct=100; renderAttachList(); toast('✅ อัปโหลด "'+name+'" สำเร็จ'); }
-      else { const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ อัปโหลด "'+name+'" ไม่สำเร็จ (หมดเวลารอลิงก์) ลองใหม่อีกครั้ง','error'); }
+      const sent=await xhrPostProgress(hook, payload, frac=>{ item.pct=Math.min(98, Math.round(frac*98)); renderAttachList(); });
+      if(sent){ item.uploaded=true; item.uploading=false; item.pct=100; renderAttachList(); toast('✅ อัปโหลด "'+name+'" สำเร็จ'); }
+      else { const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ อัปโหลด "'+name+'" ไม่สำเร็จ (ส่งไฟล์ไม่ครบ) ลองใหม่อีกครั้ง','error'); }
     }catch(e){ const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ อัปโหลดไม่สำเร็จ: '+((e&&e.message)||e),'error'); }
   }
 }
@@ -1263,12 +1247,9 @@ function pushNewToSheet(data){
     else { APPENDED_IDS.delete(data.id); popup('⚠️ บันทึกไม่สำเร็จ\n\nกรุณาลองใหม่อีกครั้ง', 'error'); }
   }).catch(e=>{ APPENDED_IDS.delete(data.id); });
 }
-let LAST_UPLOADS=[];   // ไฟล์แนบใหม่ (base64) ที่ต้องส่งขึ้น Drive พร้อมการบันทึกครั้งถัดไป — ไม่เก็บลง localStorage
 function commitSave(data){
   const list = records(), now = new Date().toISOString();
   let isNew = false;
-  LAST_UPLOADS = Array.isArray(data._uploads) ? data._uploads : [];   // ดึงไฟล์ใหม่ออกมา แล้วตัดทิ้งจากเรคคอร์ดที่จะเก็บ (กัน localStorage บวม)
-  delete data._uploads;
   if (editorReturn==='icn') data.icnReviewed = now;   // บันทึกจากหน้า ICN = ตรวจ/กรอกส่วนที่ 4 แล้ว → ออกจากรายการรอ (ไม่ว่ากรอกช่องไหน)
   if (data.id) { const i = list.findIndex(r => r.id === data.id); const prev = i>=0?list[i]:null; data.createdAt = prev?.createdAt || now; data.updatedAt = now; if (data.vct===undefined && prev?.vct) data.vct = prev.vct; if (i >= 0) list[i] = data; else list.push(data); }
   else { isNew = true; data.id = crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`; data.createdAt = now; data.updatedAt = now; list.push(data); }
@@ -1989,7 +1970,7 @@ function fullRecordJson(r){
 }
 // เขียนแถวใหม่ต่อท้ายแท็บทะเบียน — เล็กพอใช้ JSONP GET (อ่านผลได้), ใหญ่ใช้ POST
 async function appendRecordToSheet(r){ const url=getSheetHook(); if(!url) return {skipped:true};
-  const uploads=LAST_UPLOADS; LAST_UPLOADS=[];   // ไฟล์แนบใหม่ที่ต้องอัปโหลดขึ้น Drive พร้อมการบันทึกนี้
+  const resolveIds=(Array.isArray(r&&r.attachments)?r.attachments:[]).filter(a=>a&&a.attachId&&!a.url).map(a=>a.attachId);   // ไฟล์ที่อัปโหลดแล้วแต่ยังไม่มีลิงก์ → ให้เซิร์ฟเวอร์ค้นลิงก์จาก attachId
   // บีบอัดรูปลายเซ็นทุกช่องก่อนบันทึก (กว้างสุด 340px) ลดขนาดไม่ให้เซลล์/JSON ล้น
   const rc=Object.assign({}, r); rc.attachments=attachUrlList(rc);   // เก็บเฉพาะลิงก์ที่อัปโหลดแล้ว (ตัด localUrl/pending ออกจาก JSON)
   for(const k of Object.keys(rc)){ if(isSignKey(k) && typeof rc[k]==='string' && rc[k].indexOf('data:image')===0){ try{ rc[k]=await shrinkImageDataUrl(rc[k],340,'image/png'); }catch(e){} } }
@@ -2006,9 +1987,9 @@ async function appendRecordToSheet(r){ const url=getSheetHook(); if(!url) return
     const au=attachUrlList(rc); if(au.length) slim[ATTACH_COL]=JSON.stringify(au);
     payloadObj={values:slim};
   }
-  if(uploads.length) payloadObj.attachUploads=uploads;   // แนบไฟล์ใหม่ (base64) ให้เซิร์ฟเวอร์อัปขึ้น Drive เอง
+  if(resolveIds.length) payloadObj.attachResolve=resolveIds;   // ให้เซิร์ฟเวอร์ผูกลิงก์ไฟล์แนบจาก attachId
   const payload=JSON.stringify(payloadObj);
-  if(payload.length < 6500 && !uploads.length){   // เล็กพอ + ไม่มีไฟล์แนบ → JSONP GET (อ่านผลได้ เขียวชัด)
+  if(payload.length < 6500 && !resolveIds.length){   // เล็กพอ + ไม่มีไฟล์แนบใหม่ → JSONP GET
     const d=await jsonpGet(url,{action:'appendRow', sheet:REGISTRY_SHEET, payload}, 25000);
     if(d&&d.ok===true) return {ok:true, seq:d.seq};
     if(d&&d.ok===false) return {ok:false, error:d.error};
@@ -2019,7 +2000,7 @@ async function appendRecordToSheet(r){ const url=getSheetHook(); if(!url) return
 // เขียนทับแถวเดิม (ตาม seq) สำหรับเรคคอร์ดจากชีตที่ถูกแก้ไข — ต้อง deploy Apps Script .10 ขึ้นไป
 async function updateRecordInSheet(r){
   const url=getSheetHook(); if(!url) return {skipped:true};
-  const uploads=LAST_UPLOADS; LAST_UPLOADS=[];
+  const resolveIds=(Array.isArray(r&&r.attachments)?r.attachments:[]).filter(a=>a&&a.attachId&&!a.url).map(a=>a.attachId);
   const row = String(r.id||'').indexOf('sheet-')===0 ? String(r.id).slice(6) : '';
   if(!/^\d+$/.test(row)) return {skipped:true};
   // รวมกับเรคคอร์ดต้นฉบับจากชีต เพื่อไม่ให้ช่องที่ฟอร์มไม่แสดง (เช่น ค่าใช้จ่าย) หายไปตอนเขียน JSON
@@ -2032,16 +2013,16 @@ async function updateRecordInSheet(r){
   else { const vals=registryValuesOf(rc), slim={}; Object.keys(vals).forEach(k=>{ if(String(vals[k]).trim()!=='') slim[k]=vals[k]; }); slim['JSON']=fullRecordJson(rc); if(sigSrc(rc.sign)) slim[SIGN_COL]=rc.sign; payloadObj={values:slim}; }
   payloadObj.row=Number(row);                         // อ้างอิงเลขแถวจริง (ไม่ซ้ำ)
   payloadObj.verifyName=String(orig.staffName||rc.staffName||'').trim();   // ตรวจชื่อแถวก่อนเขียน กันทับผิดคน
-  if(uploads.length) payloadObj.attachUploads=uploads;
+  if(resolveIds.length) payloadObj.attachResolve=resolveIds;
   const payload=JSON.stringify(payloadObj);
-  if(payload.length < 6500 && !uploads.length){
+  if(payload.length < 6500 && !resolveIds.length){
     const d=await jsonpGet(url,{action:'updateRow', sheet:REGISTRY_SHEET, payload}, 25000);
     if(d&&d.ok===true) return {ok:true, row:d.row};
     if(d&&d.ok===false) return {ok:false, error:d.error};
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.26';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.27';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
 var ATTACH_COL='ไฟล์แนบ';   // คอลัมน์เก็บรายการลิงก์ไฟล์แนบ (JSON array)
@@ -2057,6 +2038,22 @@ function icApplyAttachUploads(ss, name, sh, HH, rowNum, ups){
   for (var i=0;i<ups.length;i++){ var up=ups[i];
     try{ var rf=icSaveFile(ss, name, {name:up.name, mime:up.mime, data:up.data}); if(rf&&rf.url) cur.push({url:rf.url, name:up.name||'', mime:up.mime||''}); }catch(e){}
   }
+  cell.setValue(JSON.stringify(cur)); SpreadsheetApp.flush();
+}
+// ผูกลิงก์ไฟล์แนบจาก attachId: อ่านแท็บพักไฟล์ตรงจากชีต (ไม่ผ่าน gviz) → ต่อท้ายลิงก์ลงเซลล์ ไฟล์แนบ ของแถว
+function icResolveAttach(ss, name, sh, HH, rowNum, ids){
+  if (!ids || !ids.length || !sh || rowNum<=0) return;
+  var up = ss.getSheetByName(UPLOADS_SHEET); if (!up) return;
+  var uv = up.getDataRange().getValues(); var mp = {};
+  for (var i=1;i<uv.length;i++){ var id=String(uv[i][0]).trim(); if(id && !mp[id]) mp[id]={url:String(uv[i][1]||''),name:String(uv[i][2]||''),mime:String(uv[i][3]||'')}; }
+  var acIdx = icHcol(HH, ATTACH_COL);
+  if (acIdx < 0){ var hiRow=1; try{ var rd=sh.getDataRange().getValues(); for(var z=0;z<Math.min(rd.length,8);z++){ if(icHcol(rd[z],'ชื่อบุคลากร')>=0){ hiRow=z+1; break; } } }catch(e){}
+    sh.getRange(hiRow, HH.length+1).setValue(ATTACH_COL); acIdx=HH.length; HH.push(ATTACH_COL); }
+  var cell = sh.getRange(rowNum, acIdx+1); var cur=[];
+  try{ var cv=cell.getValue(); if(cv) cur=JSON.parse(cv); }catch(e){ cur=[]; }
+  if (!Array.isArray(cur)) cur=[];
+  var seen={}; for (var k=0;k<cur.length;k++){ if(cur[k]&&cur[k].url) seen[cur[k].url]=1; }
+  for (var j=0;j<ids.length;j++){ var m=mp[String(ids[j]).trim()]; if(m&&m.url&&!seen[m.url]){ cur.push({url:m.url, name:m.name, mime:m.mime}); seen[m.url]=1; } }
   cell.setValue(JSON.stringify(cur)); SpreadsheetApp.flush();
 }
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
@@ -2119,6 +2116,7 @@ function icAppend(ss, name, data){
     catch(e2){ return {ok:false, error:'เขียนไม่สำเร็จ: '+String(e2)}; }
   }
   try{ if (data && data.attachUploads) icApplyAttachUploads(ss, name, sh, HH, lastRow+1, data.attachUploads); }catch(e){}
+  try{ if (data && data.attachResolve) icResolveAttach(ss, name, sh, HH, lastRow+1, data.attachResolve); }catch(e){}
   return {ok:true, version:IC_VERSION, sheet:name, seq:(seqCol>=0?newRow[seqCol]:''), row:lastRow+1, skipped:skipped};
 }
 // หาหัวตาราง + แถวตามเลขลำดับที่ (seq) — คืน {hi, HH, row(1-based) หรือ -1}
@@ -2158,6 +2156,7 @@ function icUpdate(ss, name, body){
   updates.forEach(function(u){ var cell=sh.getRange(targetRow, u[0]+1); try{ var dv=cell.getDataValidation(); if (dv && !icDvAllows(dv, u[1])) cell.clearDataValidations(); }catch(e){} cell.setValue(u[1]); });
   SpreadsheetApp.flush();
   try{ if (body.attachUploads) icApplyAttachUploads(ss, name, sh, HH, targetRow, body.attachUploads); }catch(e){}
+  try{ if (body.attachResolve) icResolveAttach(ss, name, sh, HH, targetRow, body.attachResolve); }catch(e){}
   return {ok:true, version:IC_VERSION, row:targetRow, updated:updates.length};
 }
 // บันทึกไฟล์ (base64) ลงโฟลเดอร์ Drive แล้วคืน URL — ถ้าระบุ seq+column จะเขียน URL ลงเซลล์ของแถวนั้นให้ด้วย

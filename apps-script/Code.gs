@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.26';
+var IC_VERSION='2568-09-28.27';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
 var ATTACH_COL='ไฟล์แนบ';   // คอลัมน์เก็บรายการลิงก์ไฟล์แนบ (JSON array)
@@ -14,6 +14,22 @@ function icApplyAttachUploads(ss, name, sh, HH, rowNum, ups){
   for (var i=0;i<ups.length;i++){ var up=ups[i];
     try{ var rf=icSaveFile(ss, name, {name:up.name, mime:up.mime, data:up.data}); if(rf&&rf.url) cur.push({url:rf.url, name:up.name||'', mime:up.mime||''}); }catch(e){}
   }
+  cell.setValue(JSON.stringify(cur)); SpreadsheetApp.flush();
+}
+// ผูกลิงก์ไฟล์แนบจาก attachId: อ่านแท็บพักไฟล์ตรงจากชีต (ไม่ผ่าน gviz) → ต่อท้ายลิงก์ลงเซลล์ ไฟล์แนบ ของแถว
+function icResolveAttach(ss, name, sh, HH, rowNum, ids){
+  if (!ids || !ids.length || !sh || rowNum<=0) return;
+  var up = ss.getSheetByName(UPLOADS_SHEET); if (!up) return;
+  var uv = up.getDataRange().getValues(); var mp = {};
+  for (var i=1;i<uv.length;i++){ var id=String(uv[i][0]).trim(); if(id && !mp[id]) mp[id]={url:String(uv[i][1]||''),name:String(uv[i][2]||''),mime:String(uv[i][3]||'')}; }
+  var acIdx = icHcol(HH, ATTACH_COL);
+  if (acIdx < 0){ var hiRow=1; try{ var rd=sh.getDataRange().getValues(); for(var z=0;z<Math.min(rd.length,8);z++){ if(icHcol(rd[z],'ชื่อบุคลากร')>=0){ hiRow=z+1; break; } } }catch(e){}
+    sh.getRange(hiRow, HH.length+1).setValue(ATTACH_COL); acIdx=HH.length; HH.push(ATTACH_COL); }
+  var cell = sh.getRange(rowNum, acIdx+1); var cur=[];
+  try{ var cv=cell.getValue(); if(cv) cur=JSON.parse(cv); }catch(e){ cur=[]; }
+  if (!Array.isArray(cur)) cur=[];
+  var seen={}; for (var k=0;k<cur.length;k++){ if(cur[k]&&cur[k].url) seen[cur[k].url]=1; }
+  for (var j=0;j<ids.length;j++){ var m=mp[String(ids[j]).trim()]; if(m&&m.url&&!seen[m.url]){ cur.push({url:m.url, name:m.name, mime:m.mime}); seen[m.url]=1; } }
   cell.setValue(JSON.stringify(cur)); SpreadsheetApp.flush();
 }
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
@@ -76,6 +92,7 @@ function icAppend(ss, name, data){
     catch(e2){ return {ok:false, error:'เขียนไม่สำเร็จ: '+String(e2)}; }
   }
   try{ if (data && data.attachUploads) icApplyAttachUploads(ss, name, sh, HH, lastRow+1, data.attachUploads); }catch(e){}
+  try{ if (data && data.attachResolve) icResolveAttach(ss, name, sh, HH, lastRow+1, data.attachResolve); }catch(e){}
   return {ok:true, version:IC_VERSION, sheet:name, seq:(seqCol>=0?newRow[seqCol]:''), row:lastRow+1, skipped:skipped};
 }
 // หาหัวตาราง + แถวตามเลขลำดับที่ (seq) — คืน {hi, HH, row(1-based) หรือ -1}
@@ -115,6 +132,7 @@ function icUpdate(ss, name, body){
   updates.forEach(function(u){ var cell=sh.getRange(targetRow, u[0]+1); try{ var dv=cell.getDataValidation(); if (dv && !icDvAllows(dv, u[1])) cell.clearDataValidations(); }catch(e){} cell.setValue(u[1]); });
   SpreadsheetApp.flush();
   try{ if (body.attachUploads) icApplyAttachUploads(ss, name, sh, HH, targetRow, body.attachUploads); }catch(e){}
+  try{ if (body.attachResolve) icResolveAttach(ss, name, sh, HH, targetRow, body.attachResolve); }catch(e){}
   return {ok:true, version:IC_VERSION, row:targetRow, updated:updates.length};
 }
 // บันทึกไฟล์ (base64) ลงโฟลเดอร์ Drive แล้วคืน URL — ถ้าระบุ seq+column จะเขียน URL ลงเซลล์ของแถวนั้นให้ด้วย
