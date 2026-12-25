@@ -1103,9 +1103,12 @@ async function uploadAttachment(file, onProgress){
     catch(e){ b64=await fileToBase64(file); }
   } else { b64=await fileToBase64(file); }
   const uploadId='u'+Date.now()+Math.floor(Math.random()*1e6);
-  const chunks=b64Chunks(b64,7000), total=chunks.length; let done=0;
-  for(let i=0;i<total;i+=6){   // ส่งทีละชุด 6 ชิ้นแบบขนาน เพื่อความเร็ว
-    await Promise.all(chunks.slice(i,i+6).map((ch,j)=>jsonpGet(url,{action:'uploadChunk',uploadId,idx:i+j,chunk:ch},25000).then(d=>{ if(!(d&&d.ok)) throw new Error('อัปโหลดชิ้นส่วนไม่สำเร็จ'); done++; if(onProgress)onProgress(Math.round(done/total*100)); })));
+  // chunk เล็ก (3200) เพื่อให้ URL ของ JSONP GET ไม่ยาวเกินลิมิต Apps Script (~6500) — base64 ถูก encode ขยายอีก
+  const chunkOnce=(idx,ch)=>jsonpGet(url,{action:'uploadChunk',uploadId,idx,chunk:ch},25000);
+  const sendChunk=async(idx,ch)=>{ for(let t=0;t<3;t++){ const d=await chunkOnce(idx,ch); if(d&&d.ok) return; await sleepMs(500); } throw new Error('อัปโหลดชิ้นส่วนไม่สำเร็จ'); };
+  const chunks=b64Chunks(b64,3200), total=chunks.length; let done=0;
+  for(let i=0;i<total;i+=4){   // ส่งทีละชุด 4 ชิ้นแบบขนาน เพื่อความเร็ว
+    await Promise.all(chunks.slice(i,i+4).map((ch,j)=>sendChunk(i+j,ch).then(()=>{ done++; if(onProgress)onProgress(Math.round(done/total*100)); })));
   }
   const fin=await jsonpGet(url,{action:'uploadDone',uploadId,total,name,mime,folder:'IC-อุบัติเหตุ-ไฟล์แนบ'},30000);
   if(fin && fin.ok && fin.url) return {id:fin.id, url:fin.url, name, mime};
