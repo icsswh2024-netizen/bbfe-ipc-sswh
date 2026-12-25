@@ -1103,14 +1103,15 @@ function fileToDataUrl(file){ return new Promise((res,rej)=>{ const fr=new FileR
 const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
 const UPLOADS_SHEET='ไฟล์อัปโหลด';
 const UPLOADS_CSV_URL=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(UPLOADS_SHEET)}`;
-// POST ไฟล์ผ่าน XHR เพื่อให้มีเปอร์เซ็นต์ตอนส่ง (ตัว response ถูกบล็อกด้วย CORS แต่ไฟล์ถึงเซิร์ฟเวอร์แล้ว → ใช้ CSV อ่านลิงก์กลับ)
+// POST ไฟล์ผ่าน XHR: มีเปอร์เซ็นต์ตอนส่ง + อ่าน response กลับ (Apps Script ตอบผ่าน googleusercontent ที่เปิด CORS)
+// คืนข้อความ response (อ่านลิงก์ได้ทันที) หรือ null ถ้าอ่านไม่ได้ (ค่อย fallback ไป CSV)
 function xhrPostProgress(url, body, onProgress){
-  return new Promise(resolve=>{ let done=false; const fin=()=>{ if(!done){ done=true; resolve(); } };
+  return new Promise(resolve=>{ let done=false; const fin=(txt)=>{ if(!done){ done=true; resolve(txt); } };
     try{ const x=new XMLHttpRequest(); x.open('POST',url); x.setRequestHeader('Content-Type','text/plain;charset=utf-8');
       x.upload.onprogress=e=>{ if(e.lengthComputable&&onProgress) onProgress(e.loaded/e.total); };
       x.upload.onload=()=>{ if(onProgress) onProgress(1); };
-      x.onload=fin; x.onerror=fin; x.ontimeout=fin; x.timeout=120000; x.send(body);
-    }catch(e){ fin(); } });
+      x.onload=()=>fin(x.responseText||''); x.onerror=()=>fin(null); x.ontimeout=()=>fin(null); x.timeout=120000; x.send(body);
+    }catch(e){ fin(null); } });
 }
 // วนอ่านแท็บพักไฟล์ผ่าน CSV จนเจอ attachId → คืน url (ไม่พึ่ง JSONP)
 async function pollUploadUrl(attachId, maxMs){
@@ -1139,9 +1140,11 @@ async function onAttachFiles(files){
         const du=await fileToDataUrl(f); const small=await shrinkImageDataUrl(du,1280,'image/jpeg',0.72); data=small.slice(small.indexOf(',')+1); mime='image/jpeg'; item.mime=mime; if(!/\.jpe?g$/i.test(name)){ name=name.replace(/\.[^.]+$/,'')+'.jpg'; item.name=name; }
       } else { data=await fileToBase64(f); }
       const payload=JSON.stringify({action:'uploadAttach', attachId, name, mime, data});
-      await xhrPostProgress(hook, payload, frac=>{ item.pct=Math.min(80, Math.round(frac*80)); renderAttachList(); });   // 0-80%: ส่งขึ้นเซิร์ฟเวอร์
-      item.pct=85; renderAttachList();                                                                                    // 85%: เซิร์ฟเวอร์กำลังเก็บลง Drive
-      const link=await pollUploadUrl(attachId, 90000);
+      const resp=await xhrPostProgress(hook, payload, frac=>{ item.pct=Math.min(80, Math.round(frac*80)); renderAttachList(); });   // 0-80%: ส่งขึ้นเซิร์ฟเวอร์
+      item.pct=90; renderAttachList();                                                                                    // 90%: เซิร์ฟเวอร์เก็บลง Drive
+      let link='';
+      if(resp){ try{ const d=JSON.parse(resp); if(d&&d.ok&&d.url) link=d.url; }catch(e){} }   // อ่านลิงก์จาก response ตรง (ปกติได้ทันที)
+      if(!link){ item.pct=95; renderAttachList(); link=await pollUploadUrl(attachId, 60000); }  // สำรอง: อ่านผ่าน CSV
       if(link){ item.url=link; item.uploading=false; item.pct=100; renderAttachList(); toast('✅ อัปโหลด "'+name+'" สำเร็จ'); }
       else { const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ อัปโหลด "'+name+'" ไม่สำเร็จ (หมดเวลารอลิงก์) ลองใหม่อีกครั้ง','error'); }
     }catch(e){ const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ อัปโหลดไม่สำเร็จ: '+((e&&e.message)||e),'error'); }
