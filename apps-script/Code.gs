@@ -1,6 +1,21 @@
-var IC_VERSION='2568-09-28.24';
+var IC_VERSION='2568-09-28.25';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
+var ATTACH_COL='ไฟล์แนบ';   // คอลัมน์เก็บรายการลิงก์ไฟล์แนบ (JSON array)
+// อัปโหลดไฟล์แนบใหม่ (base64) ขึ้น Drive แล้วต่อท้ายลิงก์ลงเซลล์ ไฟล์แนบ ของแถวที่ระบุ
+function icApplyAttachUploads(ss, name, sh, HH, rowNum, ups){
+  if (!ups || !ups.length || !sh || rowNum<=0) return;
+  var acIdx = icHcol(HH, ATTACH_COL);
+  if (acIdx < 0){ var hiRow=1; try{ var rd=sh.getDataRange().getValues(); for(var z=0;z<Math.min(rd.length,8);z++){ if(icHcol(rd[z],'ชื่อบุคลากร')>=0){ hiRow=z+1; break; } } }catch(e){}
+    sh.getRange(hiRow, HH.length+1).setValue(ATTACH_COL); acIdx=HH.length; HH.push(ATTACH_COL); }
+  var cell = sh.getRange(rowNum, acIdx+1); var cur=[];
+  try{ var cv=cell.getValue(); if(cv) cur=JSON.parse(cv); }catch(e){ cur=[]; }
+  if (!Array.isArray(cur)) cur=[];
+  for (var i=0;i<ups.length;i++){ var up=ups[i];
+    try{ var rf=icSaveFile(ss, name, {name:up.name, mime:up.mime, data:up.data}); if(rf&&rf.url) cur.push({url:rf.url, name:up.name||'', mime:up.mime||''}); }catch(e){}
+  }
+  cell.setValue(JSON.stringify(cur)); SpreadsheetApp.flush();
+}
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
 function icHcol(HH, name){ for (var i=0;i<HH.length;i++){ if (String(HH[i]).trim()===name) return i; } return -1; }
@@ -21,7 +36,7 @@ function icAppend(ss, name, data){
   if (hi<0) return {ok:false, error:'ไม่พบหัวตาราง (ชื่อบุคลากร)'};
   var HH = rdata[hi];
   // สร้างคอลัมน์ระบบท้ายตารางอัตโนมัติถ้ายังไม่มี: JSON (ข้อมูลเต็ม) + ลายเซ็น/ลายเซ็นVCT (รูปลายเซ็นแยกเซลล์ ไม่ถูกตัด)
-  ['JSON','ลายเซ็น','ลายเซ็นVCT'].forEach(function(k){ if (icHcol(HH,k) < 0){ sh.getRange(hi+1, HH.length+1).setValue(k); HH = HH.concat([k]); } });
+  ['JSON','ลายเซ็น','ลายเซ็นVCT', ATTACH_COL].forEach(function(k){ if (icHcol(HH,k) < 0){ sh.getRange(hi+1, HH.length+1).setValue(k); HH = HH.concat([k]); } });
   var newRow=[]; for (var c=0;c<HH.length;c++) newRow.push('');
   if (data && data.rowValues){
     var rv = data.rowValues, dh = data.headers || [];
@@ -60,6 +75,7 @@ function icAppend(ss, name, data){
     try { rng.setValues([newRow]); SpreadsheetApp.flush(); }
     catch(e2){ return {ok:false, error:'เขียนไม่สำเร็จ: '+String(e2)}; }
   }
+  try{ if (data && data.attachUploads) icApplyAttachUploads(ss, name, sh, HH, lastRow+1, data.attachUploads); }catch(e){}
   return {ok:true, version:IC_VERSION, sheet:name, seq:(seqCol>=0?newRow[seqCol]:''), row:lastRow+1, skipped:skipped};
 }
 // หาหัวตาราง + แถวตามเลขลำดับที่ (seq) — คืน {hi, HH, row(1-based) หรือ -1}
@@ -98,6 +114,7 @@ function icUpdate(ss, name, body){
   } else { var vals=body.values||{}; Object.keys(vals).forEach(function(k){ var ci=icHcol(HH,k); if (ci>=0 && String(vals[k])!=='') updates.push([ci, vals[k]]); }); }
   updates.forEach(function(u){ var cell=sh.getRange(targetRow, u[0]+1); try{ var dv=cell.getDataValidation(); if (dv && !icDvAllows(dv, u[1])) cell.clearDataValidations(); }catch(e){} cell.setValue(u[1]); });
   SpreadsheetApp.flush();
+  try{ if (body.attachUploads) icApplyAttachUploads(ss, name, sh, HH, targetRow, body.attachUploads); }catch(e){}
   return {ok:true, version:IC_VERSION, row:targetRow, updated:updates.length};
 }
 // บันทึกไฟล์ (base64) ลงโฟลเดอร์ Drive แล้วคืน URL — ถ้าระบุ seq+column จะเขียน URL ลงเซลล์ของแถวนั้นให้ด้วย
