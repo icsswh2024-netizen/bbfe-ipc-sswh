@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.21';
+var IC_VERSION='2568-09-28.22';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -200,6 +200,18 @@ function doGet(e){
   } else if (p.action === 'fileResult'){
     try{ var fr = CacheService.getScriptCache().get('up_'+(p.uploadId||'')); out = fr ? JSON.parse(fr) : {pending:true}; }
     catch(err){ out = {ok:false, error:String(err)}; }
+  } else if (p.action === 'uploadChunk'){
+    try{ CacheService.getScriptCache().put('uc_'+p.uploadId+'_'+p.idx, p.chunk || '', 600); out = {ok:true}; }
+    catch(err){ out = {ok:false, error:String(err)}; }
+  } else if (p.action === 'uploadDone'){
+    try{
+      var total = parseInt(p.total,10) || 0; var keys = [];
+      for (var ci=0; ci<total; ci++) keys.push('uc_'+p.uploadId+'_'+ci);
+      var cache = CacheService.getScriptCache(); var got = cache.getAll(keys); var b64=''; var missing=0;
+      for (var cj=0; cj<total; cj++){ var kk='uc_'+p.uploadId+'_'+cj; if (got[kk]==null) missing++; else b64+=got[kk]; }
+      if (missing>0){ out = {ok:false, error:'ชิ้นส่วนขาด '+missing+' ส่วน กรุณาลองใหม่'}; }
+      else { out = icSaveFile(getSS(), p.sheet || '01-บันชีรายชื่อ', {folder:p.folder, name:p.name, mime:p.mime, data:b64}); try{ cache.removeAll(keys); }catch(e){} }
+    }catch(err){ out = {ok:false, error:String(err)}; }
   } else if (p.action === 'tgTest'){
     try{
       var tp=PropertiesService.getScriptProperties(); var tk=tp.getProperty('TELEGRAM_BOT_TOKEN');
