@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.25';
+var IC_VERSION='2568-09-28.26';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
 var ATTACH_COL='ไฟล์แนบ';   // คอลัมน์เก็บรายการลิงก์ไฟล์แนบ (JSON array)
@@ -137,6 +137,16 @@ function icSaveFile(ss, name, body){
       var cc=icHcol(HH, body.column); if (L.row>0 && cc>=0) L.sh.getRange(L.row, cc+1).setValue(url); }
   }
   return {ok:true, version:IC_VERSION, id:id, url:url};
+}
+var UPLOADS_SHEET='ไฟล์อัปโหลด';   // แท็บพักลิงก์ไฟล์แนบ (client อ่านกลับผ่าน CSV เพื่อรับ url ทันที)
+// อัปโหลดไฟล์แนบขึ้น Drive ทันที แล้วบันทึกลิงก์ลงแท็บพักไฟล์ (คีย์ด้วย attachId) ให้ client อ่านกลับผ่าน CSV
+function icUploadAttach(ss, body){
+  var rf = icSaveFile(ss, '01-บันชีรายชื่อ', {name:body.name, mime:body.mime, data:body.data});
+  var sh = ss.getSheetByName(UPLOADS_SHEET);
+  if (!sh){ sh = ss.insertSheet(UPLOADS_SHEET); sh.getRange(1,1,1,5).setValues([['attachId','url','name','mime','ts']]); }
+  sh.appendRow([String(body.attachId||''), rf.url||'', String(body.name||''), String(body.mime||''), new Date()]);
+  SpreadsheetApp.flush();
+  return {ok:true, version:IC_VERSION, id:rf.id, url:rf.url, attachId:body.attachId};
 }
 // รันฟังก์ชันนี้ครั้งเดียวในตัวแก้ไข Apps Script เพื่ออนุมัติสิทธิ์เข้าถึง Google Drive (จำเป็นสำหรับเก็บไฟล์แนบ)
 function authorizeDrive(){
@@ -279,6 +289,10 @@ function doPost(e){
       var outF = icSaveFile(ss, name, body);
       if (body.uploadId){ try{ CacheService.getScriptCache().put('up_'+body.uploadId, JSON.stringify(outF), 300); }catch(e){} }
       return ContentService.createTextOutput(JSON.stringify(outF)).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (body.action === 'uploadAttach'){
+      var outUA = icUploadAttach(ss, body);
+      return ContentService.createTextOutput(JSON.stringify(outUA)).setMimeType(ContentService.MimeType.JSON);
     }
 
     if (!sh){ sh = ss.insertSheet(name); sh.getRange(1,1,1,8).setValues([['ส่วน','ลำดับ','key','คำถาม','ประเภท','ตัวเลือก','จำเป็น','สถานะ']]); }
