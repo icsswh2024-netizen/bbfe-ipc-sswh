@@ -2004,8 +2004,9 @@ async function updateRecordInSheet(r){
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.23';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.24';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
+var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
 function icHcol(HH, name){ for (var i=0;i<HH.length;i++){ if (String(HH[i]).trim()===name) return i; } return -1; }
@@ -2108,7 +2109,9 @@ function icUpdate(ss, name, body){
 // บันทึกไฟล์ (base64) ลงโฟลเดอร์ Drive แล้วคืน URL — ถ้าระบุ seq+column จะเขียน URL ลงเซลล์ของแถวนั้นให้ด้วย
 function icSaveFile(ss, name, body){
   var folderName = body.folder || 'IC-อุบัติเหตุ-ไฟล์แนบ';
-  var it = DriveApp.getFoldersByName(folderName); var folder = it.hasNext()? it.next() : DriveApp.createFolder(folderName);
+  var folder = null;
+  try{ if (IC_ATTACH_FOLDER_ID) folder = DriveApp.getFolderById(IC_ATTACH_FOLDER_ID); }catch(e){ folder = null; }
+  if (!folder){ var it = DriveApp.getFoldersByName(folderName); folder = it.hasNext()? it.next() : DriveApp.createFolder(folderName); }
   var bytes = Utilities.base64Decode(body.data || '');
   var blob = Utilities.newBlob(bytes, body.mime || 'application/octet-stream', body.name || 'file');
   var file = folder.createFile(blob);
