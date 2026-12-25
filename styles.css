@@ -595,5 +595,10 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 
 .attach-thumb{position:relative}
 .attach-ok{position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;border-radius:50%;background:#1f9d55;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
-.attach-item.is-uploading{opacity:.75}
+.attach-item.is-uploading{opacity:.95}
+.attach-prog{margin-top:3px}
+.attach-prog .attach-bar{height:7px;border-radius:5px;background:#e3e8ef;overflow:hidden}
+.attach-prog .attach-bar>span{display:block;height:100%;background:linear-gradient(90deg,#2b7fff,#1f9d55);border-radius:5px;transition:width .25s ease}
+.attach-prog small{color:#2b7fff;font-weight:600}
+.attach-pending{color:#b26b00;font-weight:600}
 .attach-add.hidden{display:none}
