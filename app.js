@@ -1093,6 +1093,7 @@ function attachPagesHtml(r){ const list=attachListOf(r); if(!list.length) return
 }
 function fileToBase64(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>{ const s=String(fr.result||''); const c=s.indexOf(','); res(c>=0?s.slice(c+1):s); }; fr.onerror=()=>rej(fr.error); fr.readAsDataURL(file); }); }
 function fileToDataUrl(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result||'')); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(file); }); }
+const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
 function b64Chunks(s,size){ const out=[]; for(let i=0;i<s.length;i+=size) out.push(s.slice(i,i+size)); return out; }
 // อัปโหลดแบบแบ่งชิ้นผ่าน JSONP (เชื่อถือได้ข้ามโดเมน + อ่านผลลิงก์กลับได้) → เซิร์ฟเวอร์ประกอบแล้วเก็บลง Drive
 async function uploadAttachment(file, onProgress){
