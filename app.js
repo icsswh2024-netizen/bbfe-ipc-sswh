@@ -1176,8 +1176,8 @@ function pushNewToSheet(data){
   appendRecordToSheet(data).then(res=>{
     if (res.ok || res.unverified) setTimeout(loadRegistryFromSheet, 4000);   // ดึงกลับจากชีตเพื่อให้ทุกเครื่องเห็นตรงกัน + เลิกค้างสำเนาในเครื่อง
     if (res.ok) popup('✅ บันทึกเรียบร้อย', 'ok');
-    else if (res.skipped) popup('✅ บันทึกในเครื่องแล้ว\n\n(ยังไม่ได้เชื่อมต่อทะเบียนกลาง)', 'ok');
-    else if (res.unverified) popup('✅ บันทึกเรียบร้อย', 'ok');
+    else if (res.skipped) { APPENDED_IDS.delete(data.id); popup('⚠️ ยังไม่ได้เชื่อมต่อทะเบียนกลาง\n\nข้อมูลยังไม่ถูกบันทึกเข้าระบบ กรุณาตรวจการเชื่อมต่อแล้วบันทึกอีกครั้ง', 'error'); }
+    else if (res.unverified) popup('✅ บันทึกเข้าทะเบียนกลางแล้ว', 'ok');
     else { APPENDED_IDS.delete(data.id); popup('⚠️ บันทึกไม่สำเร็จ\n\nกรุณาลองใหม่อีกครั้ง', 'error'); }
   }).catch(e=>{ APPENDED_IDS.delete(data.id); });
 }
@@ -1200,9 +1200,9 @@ function pushUpdateToSheet(data){
   toast('⏳ กำลังบันทึกกลับทะเบียนกลาง…');
   updateRecordInSheet(data).then(res=>{
     if (res.ok || res.unverified) setTimeout(loadRegistryFromSheet, 4000);   // ดึงกลับให้ทุกเครื่องเห็นการแก้ไขตรงกัน
-    if (res.ok) popup('✅ บันทึกเรียบร้อย', 'ok');
-    else if (res.skipped) popup('✅ บันทึกในเครื่องแล้ว\n\n(ยังไม่ได้เชื่อมต่อทะเบียนกลาง)', 'ok');
-    else if (res.unverified) popup('✅ บันทึกเรียบร้อย', 'ok');
+    if (res.ok) popup('✅ บันทึกเข้าทะเบียนกลางแล้ว', 'ok');
+    else if (res.skipped) popup('⚠️ ยังไม่ได้เชื่อมต่อทะเบียนกลาง\n\nข้อมูลยังไม่ถูกบันทึกเข้าระบบ กรุณาตรวจการเชื่อมต่อแล้วบันทึกอีกครั้ง', 'error');
+    else if (res.unverified) popup('✅ บันทึกเข้าทะเบียนกลางแล้ว', 'ok');
     else popup('⚠️ บันทึกไม่สำเร็จ\n\nกรุณาลองใหม่อีกครั้ง', 'error');
   }).catch(()=>{});
 }
