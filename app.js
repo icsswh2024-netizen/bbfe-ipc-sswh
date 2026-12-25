@@ -967,7 +967,7 @@ function markFilled(el){ if(!el||!el.classList)return; const tag=el.tagName; if(
 function refreshFilledState(){ try{ form.querySelectorAll('input,select,textarea').forEach(markFilled); }catch(e){} }
 form.addEventListener('input', e=>markFilled(e.target));
 form.addEventListener('change', e=>markFilled(e.target));
-function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_PAGES; $$('.form-page').forEach((p,i)=>p.classList.toggle('active',pages.includes(i))); ['#steps','#prevBtn','#nextBtn'].forEach(s=>$(s).classList.add('hidden')); $('#saveBtn').classList.remove('hidden'); $('#viewPrevDoc').classList.toggle('hidden',mode!=='icn'); const eyebrow={admin:'ส่วนแอดมิน • ทุกส่วน (1-5)',icn:'ICN / เวรตรวจการ • ส่วนที่ 4'}[mode]||'FORM IC 1 • เจ้าหน้าที่ • ขั้นตอน 1-3'; const label={admin:'แก้ไข/จัดการข้อมูลได้ทุกส่วน (แอดมิน)',icn:'การรักษาเพื่อป้องกัน (ICN / เวรตรวจการ)'}[mode]||'กรอกข้อมูลให้ครบแล้วกดบันทึก (เจ้าหน้าที่)'; $('#formEyebrow').textContent=eyebrow; $('#stepLabel').textContent=label; window.scrollTo({top:0}); }
+function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_PAGES; $$('.form-page').forEach((p,i)=>p.classList.toggle('active',pages.includes(i))); ['#steps','#prevBtn','#nextBtn'].forEach(s=>$(s).classList.add('hidden')); $('#saveBtn').classList.remove('hidden'); $('#viewPrevDoc').classList.toggle('hidden',mode!=='icn'); const eyebrow={admin:'ส่วนแอดมิน • ทุกส่วน (1-5)',icn:'ICN / เวรตรวจการ • ส่วนที่ 4'}[mode]||'FORM IC 1 • เจ้าหน้าที่ • ขั้นตอน 1-3'; const label={admin:'แก้ไข/จัดการข้อมูลได้ทุกส่วน (แอดมิน)',icn:'การรักษาเพื่อป้องกัน (ICN / เวรตรวจการ)'}[mode]||'กรอกข้อมูลให้ครบแล้วกดบันทึก (เจ้าหน้าที่)'; $('#formEyebrow').textContent=eyebrow; $('#stepLabel').textContent=label; $('#attachBlock')?.classList.toggle('hidden', !(mode==='admin'||mode==='icn')); window.scrollTo({top:0}); }
 function resetForm(){ form.reset(); form.id.value='';$('#formTitle').textContent='บันทึกเหตุการณ์ใหม่'; $('#saveState').textContent='ยังไม่บันทึก'; applyMode('staff'); renderSourcePatients([]); updateAllOther(); updateSoundex(); refreshFilledState(); setEditAttach(null); formDirty=false; }
 let MULTI_FIELDS = new Set(['exposureType', 'bodySite']); // fields whose value is an array (checkbox groups)
 function formDataObject(){ const fd=new FormData(form), out={}; for(const [k,v] of fd){ if(MULTI_FIELDS.has(k)){ (out[k]??=[]).push(v); } else out[k]=v.trim?.()??v; } MULTI_FIELDS.forEach(k=>{ if(!out[k]) out[k]=[]; }); out.sourcePatients=collectSourcePatients(); const p0=out.sourcePatients[0]||{}; out.sourceName=p0.name||''; out.sourceHn=p0.hn||''; out.sourceHiv=p0.hiv||''; out.sourceHbsAg=p0.hbsAg||''; out.sourceHcv=p0.hcv||''; out.sourceRisk=p0.risk||''; out.sourceRiskDetail=p0.riskDetail||''; out.attachments=EDIT_ATTACH.filter(a=>a&&a.url).map(a=>({id:a.id,url:a.url,name:a.name,mime:a.mime})); return out; }
@@ -1072,13 +1072,17 @@ function fullDocHtml(r){ return `<div class="a4-page">${docPage1(r)}</div><div c
 let EDIT_ATTACH = [];   // ไฟล์แนบของเรคคอร์ดที่กำลังเปิดแก้ไข [{id,url,name,mime}]
 function attachListOf(r){ return Array.isArray(r&&r.attachments)?r.attachments.filter(a=>a&&a.url):[]; }
 function setEditAttach(r){ EDIT_ATTACH = Array.isArray(r&&r.attachments) ? r.attachments.map(a=>Object.assign({},a)) : []; renderAttachList(); }
+const ATTACH_MAX=10;
 function renderAttachList(){ const box=$('#attachList'); if(!box) return;
+  const addBtn=$('.attach-add'); if(addBtn) addBtn.classList.toggle('hidden', EDIT_ATTACH.length>=ATTACH_MAX);
   if(!EDIT_ATTACH.length){ box.innerHTML='<div class="attach-empty">ยังไม่มีเอกสารแนบ</div>'; return; }
-  box.innerHTML=EDIT_ATTACH.map((a,i)=>{ const img=/^image\//.test(a.mime||'');
-    const thumb = a.uploading ? '<span class="attach-ic">⏳</span>' : (img?`<img src="${esc(a.url)}" alt="">`:`<span class="attach-ic">${/pdf/.test(a.mime||'')?'📄':'📎'}</span>`);
-    const name = a.uploading ? `<span>${esc(a.name||'')} — กำลังอัปโหลด…</span>` : `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name||'ไฟล์แนบ')}</a>`;
+  box.innerHTML=EDIT_ATTACH.map((a,i)=>{ const img=/^image\//.test(a.mime||''); const src=a.localUrl||a.url;
+    const thumb = (img&&src)?`<img src="${esc(src)}" alt="">`:(a.uploading?'<span class="attach-ic">⏳</span>':`<span class="attach-ic">${/pdf/.test(a.mime||'')?'📄':'📎'}</span>`);
+    const okBadge = a.uploading ? '' : '<span class="attach-ok" title="อัปโหลดสำเร็จ">✓</span>';
+    const name = a.uploading ? `<span>${esc(a.name||'')} — กำลังอัปโหลด ${a.pct||0}%…</span>` : `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name||'ไฟล์แนบ')}</a>`;
+    const meta = a.uploading ? '' : `<small>${img?'รูปภาพ':(/pdf/.test(a.mime||'')?'PDF':'ไฟล์')} • แนบเข้าระบบแล้ว</small>`;
     const del = a.uploading ? '' : `<button type="button" class="attach-del" data-i="${i}" title="ลบ">✕</button>`;
-    return `<div class="attach-item"><div class="attach-thumb">${thumb}</div><div class="attach-info">${name}</div>${del}</div>`;
+    return `<div class="attach-item${a.uploading?' is-uploading':''}"><div class="attach-thumb">${thumb}${okBadge}</div><div class="attach-info">${name}${meta}</div>${del}</div>`;
   }).join(''); }
 function attachPagesHtml(r){ const list=attachListOf(r); if(!list.length) return '';
   const imgs=list.filter(a=>/^image\//.test(a.mime||'')); const others=list.filter(a=>!/^image\//.test(a.mime||''));
@@ -1089,27 +1093,36 @@ function attachPagesHtml(r){ const list=attachListOf(r); if(!list.length) return
 }
 function fileToBase64(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>{ const s=String(fr.result||''); const c=s.indexOf(','); res(c>=0?s.slice(c+1):s); }; fr.onerror=()=>rej(fr.error); fr.readAsDataURL(file); }); }
 function fileToDataUrl(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result||'')); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(file); }); }
-const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
-async function uploadAttachment(file){
+function b64Chunks(s,size){ const out=[]; for(let i=0;i<s.length;i+=size) out.push(s.slice(i,i+size)); return out; }
+// อัปโหลดแบบแบ่งชิ้นผ่าน JSONP (เชื่อถือได้ข้ามโดเมน + อ่านผลลิงก์กลับได้) → เซิร์ฟเวอร์ประกอบแล้วเก็บลง Drive
+async function uploadAttachment(file, onProgress){
   const url=getSheetHook(); if(!url) throw new Error('ยังไม่ได้เชื่อมต่อทะเบียนกลาง');
   let b64, mime=file.type||'application/octet-stream', name=file.name||'ไฟล์แนบ';
-  if(/^image\//.test(mime) && !/gif/.test(mime)){   // ย่อรูปก่อนอัปโหลด (กว้างสุด 1600px JPEG) ลดขนาด/เวลา
-    try{ const du=await fileToDataUrl(file); const small=await shrinkImageDataUrl(du,1600,'image/jpeg',0.85); b64=small.slice(small.indexOf(',')+1); mime='image/jpeg'; if(!/\.jpe?g$/i.test(name)) name=name.replace(/\.[^.]+$/,'')+'.jpg'; }
+  if(/^image\//.test(mime) && !/gif/.test(mime)){   // ย่อรูปก่อนอัปโหลด (กว้างสุด 1280px JPEG) ลดขนาด/เวลา
+    try{ const du=await fileToDataUrl(file); const small=await shrinkImageDataUrl(du,1280,'image/jpeg',0.72); b64=small.slice(small.indexOf(',')+1); mime='image/jpeg'; if(!/\.jpe?g$/i.test(name)) name=name.replace(/\.[^.]+$/,'')+'.jpg'; }
     catch(e){ b64=await fileToBase64(file); }
   } else { b64=await fileToBase64(file); }
-  const uploadId='up'+Date.now()+Math.floor(Math.random()*1e6);
-  fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveFile', sheet:REGISTRY_SHEET, folder:'IC-อุบัติเหตุ-ไฟล์แนบ', uploadId, name, mime, data:b64})}).catch(()=>{});
-  for(let i=0;i<40;i++){ await sleepMs(1500); let d=null; try{ d=await jsonpGet(url,{action:'fileResult', uploadId}, 8000); }catch(e){}
-    if(d && d.ok && d.url) return {id:d.id, url:d.url, name, mime};
-    if(d && d.ok===false) throw new Error(d.error||'อัปโหลดไม่สำเร็จ'); }
-  throw new Error('หมดเวลาอัปโหลด');
+  const uploadId='u'+Date.now()+Math.floor(Math.random()*1e6);
+  const chunks=b64Chunks(b64,7000), total=chunks.length; let done=0;
+  for(let i=0;i<total;i+=6){   // ส่งทีละชุด 6 ชิ้นแบบขนาน เพื่อความเร็ว
+    await Promise.all(chunks.slice(i,i+6).map((ch,j)=>jsonpGet(url,{action:'uploadChunk',uploadId,idx:i+j,chunk:ch},25000).then(d=>{ if(!(d&&d.ok)) throw new Error('อัปโหลดชิ้นส่วนไม่สำเร็จ'); done++; if(onProgress)onProgress(Math.round(done/total*100)); })));
+  }
+  const fin=await jsonpGet(url,{action:'uploadDone',uploadId,total,name,mime,folder:'IC-อุบัติเหตุ-ไฟล์แนบ'},30000);
+  if(fin && fin.ok && fin.url) return {id:fin.id, url:fin.url, name, mime};
+  throw new Error((fin&&fin.error) || 'อัปโหลดไม่สำเร็จ');
 }
 async function onAttachFiles(files){
   for(const f of files){
+    const active=EDIT_ATTACH.length;
+    if(active>=ATTACH_MAX){ popup('⚠️ แนบได้สูงสุด '+ATTACH_MAX+' ไฟล์','warn'); break; }
     if(f.size>12*1024*1024){ popup('⚠️ ไฟล์ "'+f.name+'" ใหญ่เกิน 12MB','warn'); continue; }
-    const tempId='tmp'+Date.now()+Math.floor(Math.random()*1e6); EDIT_ATTACH.push({id:tempId, url:'', name:f.name, mime:f.type, uploading:true}); renderAttachList();
-    try{ const a=await uploadAttachment(f); const idx=EDIT_ATTACH.findIndex(x=>x.id===tempId); if(idx>=0) EDIT_ATTACH[idx]=a; else EDIT_ATTACH.push(a); renderAttachList(); toast('แนบ "'+(a.name||'ไฟล์')+'" แล้ว'); }
-    catch(e){ const idx=EDIT_ATTACH.findIndex(x=>x.id===tempId); if(idx>=0) EDIT_ATTACH.splice(idx,1); renderAttachList(); popup('⚠️ แนบไฟล์ไม่สำเร็จ: '+(e&&e.message||e),'error'); }
+    const tempId='tmp'+Date.now()+Math.floor(Math.random()*1e6);
+    const localUrl=/^image\//.test(f.type)?URL.createObjectURL(f):'';   // พรีวิวรูปทันทีจากเครื่อง
+    const item={id:tempId, url:'', localUrl, name:f.name, mime:f.type, uploading:true, pct:0}; EDIT_ATTACH.push(item); renderAttachList();
+    try{ const a=await uploadAttachment(f, pct=>{ item.pct=pct; renderAttachList(); });
+      const idx=EDIT_ATTACH.findIndex(x=>x.id===tempId); a.localUrl=localUrl;   // คงพรีวิวในเครื่องไว้ให้เห็นชัดว่าสำเร็จ
+      if(idx>=0) EDIT_ATTACH[idx]=a; else EDIT_ATTACH.push(a); renderAttachList(); formDirty=true; toast('✅ แนบ "'+(a.name||'ไฟล์')+'" เข้าระบบแล้ว'); }
+    catch(e){ const idx=EDIT_ATTACH.findIndex(x=>x.id===tempId); if(idx>=0) EDIT_ATTACH.splice(idx,1); renderAttachList(); popup('⚠️ แนบไฟล์ไม่สำเร็จ: '+((e&&e.message)||e),'error'); }
   }
 }
 function docPage1(r){
@@ -1991,7 +2004,7 @@ async function updateRecordInSheet(r){
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.21';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.22';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 function getSS(){ try{ return SpreadsheetApp.openById(IC_SHEET_ID); }catch(e){ return SpreadsheetApp.getActive(); } }
 // หาคอลัมน์จากชื่อหัวตาราง (ตัดช่องว่างหน้า-หลัง เผื่อหัวตารางมีเว้นวรรค)
@@ -2193,6 +2206,18 @@ function doGet(e){
   } else if (p.action === 'fileResult'){
     try{ var fr = CacheService.getScriptCache().get('up_'+(p.uploadId||'')); out = fr ? JSON.parse(fr) : {pending:true}; }
     catch(err){ out = {ok:false, error:String(err)}; }
+  } else if (p.action === 'uploadChunk'){
+    try{ CacheService.getScriptCache().put('uc_'+p.uploadId+'_'+p.idx, p.chunk || '', 600); out = {ok:true}; }
+    catch(err){ out = {ok:false, error:String(err)}; }
+  } else if (p.action === 'uploadDone'){
+    try{
+      var total = parseInt(p.total,10) || 0; var keys = [];
+      for (var ci=0; ci<total; ci++) keys.push('uc_'+p.uploadId+'_'+ci);
+      var cache = CacheService.getScriptCache(); var got = cache.getAll(keys); var b64=''; var missing=0;
+      for (var cj=0; cj<total; cj++){ var kk='uc_'+p.uploadId+'_'+cj; if (got[kk]==null) missing++; else b64+=got[kk]; }
+      if (missing>0){ out = {ok:false, error:'ชิ้นส่วนขาด '+missing+' ส่วน กรุณาลองใหม่'}; }
+      else { out = icSaveFile(getSS(), p.sheet || '01-บันชีรายชื่อ', {folder:p.folder, name:p.name, mime:p.mime, data:b64}); try{ cache.removeAll(keys); }catch(e){} }
+    }catch(err){ out = {ok:false, error:String(err)}; }
   } else if (p.action === 'tgTest'){
     try{
       var tp=PropertiesService.getScriptProperties(); var tk=tp.getProperty('TELEGRAM_BOT_TOKEN');
