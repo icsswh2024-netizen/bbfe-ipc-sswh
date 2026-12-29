@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.27';
+var IC_VERSION='2568-09-28.28';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
 var ATTACH_COL='ไฟล์แนบ';   // คอลัมน์เก็บรายการลิงก์ไฟล์แนบ (JSON array)
@@ -134,6 +134,42 @@ function icUpdate(ss, name, body){
   try{ if (body.attachUploads) icApplyAttachUploads(ss, name, sh, HH, targetRow, body.attachUploads); }catch(e){}
   try{ if (body.attachResolve) icResolveAttach(ss, name, sh, HH, targetRow, body.attachResolve); }catch(e){}
   return {ok:true, version:IC_VERSION, row:targetRow, updated:updates.length};
+}
+// อ่านภาพ/เอกสาร (base64) ด้วย Gemini แล้วสร้าง "ร่าง" ลงทะเบียนให้แอดมินเปิดมาตรวจ (คืนผลผ่านทะเบียนที่เผยแพร่ไว้)
+function icAiExtract(ss, body){
+  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!key) return {ok:false, error:'ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Script Properties'};
+  var schema = '{'
+    + '"department":"ชื่อหน่วยงาน/หอผู้ป่วย","workGroup":"กลุ่มงาน","staffName":"ชื่อ(ไม่รวมสกุล)","staffName2":"นามสกุล",'
+    + '"staffHn":"HN บุคลากร","phone":"เบอร์โทร","age":"อายุปี(ตัวเลข)","gender":"หญิง|ชาย|ไม่ระบุ","staffType":"ตำแหน่ง",'
+    + '"workYears":"ปีที่ทำงาน(ตัวเลข)","workMonths":"เดือน(ตัวเลข)","incidentDate":"YYYY-MM-DD","incidentTime":"HH:MM","location":"สถานที่เกิดเหตุ",'
+    + '"exposureType":["เลือกจาก: ของแหลมคม, ผิวหนังมีบาดแผล, เยื่อบุตาหรือเนื้อเยื่ออ่อน, อื่น ๆ"],'
+    + '"sharpType":"มีด|แก้ว|เข็มมีรู|เข็มแบบตัน|อื่น ๆ","exposureOther":"รายละเอียดอื่น","bodySite":["ตำแหน่งอวัยวะ"],'
+    + '"incidentDescription":"ลักษณะงานและเหตุการณ์","firstAid":"การปฐมพยาบาล",'
+    + '"sourcePatients":[{"name":"ชื่อผู้ป่วยต้นเหตุ","hn":"HN","hiv":"ผล HIV","hbsAg":"HBsAg","hcv":"Anti-HCV","risk":"ความเสี่ยง"}],'
+    + '"staffRisk":"มี|ไม่มี|ไม่ทราบ|ไม่ได้ถาม","staffRiskDetail":"รายละเอียดเสี่ยง","consentDate":"YYYY-MM-DD","anxietyLevel":"ไม่เลย|มีบ้าง|มีค่อนข้างมาก|มากที่สุด",'
+    + '"pepRegimen":"สูตรยา","pepDose":"ขนาดยา","pepStart":"YYYY-MM-DD","pepHours":"ชม.หลังเกิดเหตุ","pepEnd":"YYYY-MM-DD","pepOutcome":"ผลการรับประทาน","pepDays":"จำนวนวัน","pepNote":"ผลข้างเคียง",'
+    + '"otherTreatment":"การรักษาอื่น","noTreatmentReason":"เหตุผลไม่ได้รักษา","notes":"หมายเหตุ","doctorName":"ชื่อแพทย์ผู้ดูแล"}';
+  var prompt = 'คุณเป็นผู้ช่วยกรอกแบบบันทึกอุบัติเหตุสัมผัสเลือด/สารคัดหลั่งของบุคลากร (IC form) โรงพยาบาลศรีสังวรสุโขทัย.\n'
+    + 'อ่านข้อความทั้งหมดจากรูป/เอกสารที่แนบ (ลายมือหรือพิมพ์) แล้วสกัดข้อมูลตอบกลับเป็น JSON เท่านั้น ตาม schema นี้:\n' + schema + '\n'
+    + 'กติกา: ตอบเป็น JSON ล้วน ไม่ต้องมีคำอธิบาย. ช่องที่อ่านไม่ได้/ไม่มีข้อมูลให้ใส่ค่าว่าง "" หรือ [] . '
+    + 'วันที่ให้เป็น YYYY-MM-DD (แปลง พ.ศ. เป็น ค.ศ. โดยลบ 543). เวลาเป็น HH:MM แบบ 24 ชม. '
+    + 'ตัวเลขให้เป็นตัวเลขอารบิก. exposureType/bodySite ให้เลือกเฉพาะที่มีจริงในเอกสาร. ห้ามเดาข้อมูลที่ไม่ปรากฏ.';
+  var req = { contents:[{ role:'user', parts:[ {text:prompt}, {inline_data:{mime_type:(body.mime||'image/jpeg'), data:(body.data||'')}} ] }], generationConfig:{ temperature:0, response_mime_type:'application/json', maxOutputTokens:2048 } };
+  var resp;
+  try{ resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key), { method:'post', contentType:'application/json', payload:JSON.stringify(req), muteHttpExceptions:true }); }
+  catch(e){ return {ok:false, error:'เรียก Gemini ไม่สำเร็จ: ' + String(e)}; }
+  if (resp.getResponseCode() !== 200) return {ok:false, error:'Gemini HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().slice(0,200)};
+  var text='';
+  try{ var jj = JSON.parse(resp.getContentText()); text = jj.candidates[0].content.parts[0].text || ''; }catch(e){ return {ok:false, error:'อ่านผลลัพธ์ AI ไม่ได้'}; }
+  var fields={};
+  try{ fields = JSON.parse(text); }catch(e){ var m = text.match(/\{[\s\S]*\}/); try{ fields = m ? JSON.parse(m[0]) : {}; }catch(e2){ fields={}; } }
+  if (!fields || typeof fields !== 'object') fields={};
+  fields.aiReqId = String(body.reqId || '');
+  fields.aiDraft = true;
+  var staffName = String(fields.staffName || '').trim() || '(ร่าง AI รอตรวจ)';
+  var outA = icAppend(ss, body.sheet || '01-บันชีรายชื่อ', { values: { 'ชื่อบุคลากร': staffName, 'JSON': JSON.stringify(fields) } });
+  return {ok:true, version:IC_VERSION, reqId:body.reqId, row:(outA && outA.row) || 0, appended:!!(outA && outA.ok)};
 }
 // บันทึกไฟล์ (base64) ลงโฟลเดอร์ Drive แล้วคืน URL — ถ้าระบุ seq+column จะเขียน URL ลงเซลล์ของแถวนั้นให้ด้วย
 function icSaveFile(ss, name, body){
@@ -311,6 +347,10 @@ function doPost(e){
     if (body.action === 'uploadAttach'){
       var outUA = icUploadAttach(ss, body);
       return ContentService.createTextOutput(JSON.stringify(outUA)).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (body.action === 'aiExtract'){
+      var outAI = icAiExtract(ss, body);
+      return ContentService.createTextOutput(JSON.stringify(outAI)).setMimeType(ContentService.MimeType.JSON);
     }
 
     if (!sh){ sh = ss.insertSheet(name); sh.getRange(1,1,1,8).setValues([['ส่วน','ลำดับ','key','คำถาม','ประเภท','ตัวเลือก','จำเป็น','สถานะ']]); }

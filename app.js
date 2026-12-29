@@ -968,7 +968,7 @@ function markFilled(el){ if(!el||!el.classList)return; const tag=el.tagName; if(
 function refreshFilledState(){ try{ form.querySelectorAll('input,select,textarea').forEach(markFilled); }catch(e){} }
 form.addEventListener('input', e=>markFilled(e.target));
 form.addEventListener('change', e=>markFilled(e.target));
-function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_PAGES; $$('.form-page').forEach((p,i)=>p.classList.toggle('active',pages.includes(i))); ['#steps','#prevBtn','#nextBtn'].forEach(s=>$(s).classList.add('hidden')); $('#saveBtn').classList.remove('hidden'); $('#viewPrevDoc').classList.toggle('hidden',mode!=='icn'); const eyebrow={admin:'ส่วนแอดมิน • ทุกส่วน (1-5)',icn:'ICN / เวรตรวจการ • ส่วนที่ 4'}[mode]||'FORM IC 1 • เจ้าหน้าที่ • ขั้นตอน 1-3'; const label={admin:'แก้ไข/จัดการข้อมูลได้ทุกส่วน (แอดมิน)',icn:'การรักษาเพื่อป้องกัน (ICN / เวรตรวจการ)'}[mode]||'กรอกข้อมูลให้ครบแล้วกดบันทึก (เจ้าหน้าที่)'; $('#formEyebrow').textContent=eyebrow; $('#stepLabel').textContent=label; $('#attachBlock')?.classList.toggle('hidden', !(mode==='admin'||mode==='icn')); window.scrollTo({top:0}); }
+function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_PAGES; $$('.form-page').forEach((p,i)=>p.classList.toggle('active',pages.includes(i))); ['#steps','#prevBtn','#nextBtn'].forEach(s=>$(s).classList.add('hidden')); $('#saveBtn').classList.remove('hidden'); $('#viewPrevDoc').classList.toggle('hidden',mode!=='icn'); const eyebrow={admin:'ส่วนแอดมิน • ทุกส่วน (1-5)',icn:'ICN / เวรตรวจการ • ส่วนที่ 4'}[mode]||'FORM IC 1 • เจ้าหน้าที่ • ขั้นตอน 1-3'; const label={admin:'แก้ไข/จัดการข้อมูลได้ทุกส่วน (แอดมิน)',icn:'การรักษาเพื่อป้องกัน (ICN / เวรตรวจการ)'}[mode]||'กรอกข้อมูลให้ครบแล้วกดบันทึก (เจ้าหน้าที่)'; $('#formEyebrow').textContent=eyebrow; $('#stepLabel').textContent=label; $('#attachBlock')?.classList.toggle('hidden', !(mode==='admin'||mode==='icn')); $('#aiBlock')?.classList.toggle('hidden', mode!=='admin'); window.scrollTo({top:0}); }
 function resetForm(){ form.reset(); form.id.value='';$('#formTitle').textContent='บันทึกเหตุการณ์ใหม่'; $('#saveState').textContent='ยังไม่บันทึก'; applyMode('staff'); renderSourcePatients([]); updateAllOther(); updateSoundex(); refreshFilledState(); setEditAttach(null); formDirty=false; }
 let MULTI_FIELDS = new Set(['exposureType', 'bodySite']); // fields whose value is an array (checkbox groups)
 function formDataObject(){ const fd=new FormData(form), out={}; for(const [k,v] of fd){ if(MULTI_FIELDS.has(k)){ (out[k]??=[]).push(v); } else out[k]=v.trim?.()??v; } MULTI_FIELDS.forEach(k=>{ if(!out[k]) out[k]=[]; }); out.sourcePatients=collectSourcePatients(); const p0=out.sourcePatients[0]||{}; out.sourceName=p0.name||''; out.sourceHn=p0.hn||''; out.sourceHiv=p0.hiv||''; out.sourceHbsAg=p0.hbsAg||''; out.sourceHcv=p0.hcv||''; out.sourceRisk=p0.risk||''; out.sourceRiskDetail=p0.riskDetail||'';
@@ -1768,6 +1768,36 @@ $('#editRecord').onclick=()=>{const r=allRecords().find(x=>x.id===selectedId);if
 $('#attachVctBtn').onclick=openVctFromEditor;
 $('#attachInput')?.addEventListener('change', e=>{ const fs=[...e.target.files]; e.target.value=''; if(fs.length) onAttachFiles(fs); });
 $('#attachList')?.addEventListener('click', e=>{ const b=e.target.closest('.attach-del'); if(!b)return; const i=+b.dataset.i; if(i>=0 && i<EDIT_ATTACH.length){ EDIT_ATTACH.splice(i,1); renderAttachList(); formDirty=true; } });
+let AI_BUSY=false;
+$('#aiInput')?.addEventListener('change', e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(f) onAiFile(f); });
+// ส่งภาพ/เอกสารให้ AI (Gemini) อ่าน → เซิร์ฟเวอร์สร้าง "ร่าง" ในทะเบียน → เปิดร่างมาให้ตรวจ
+async function onAiFile(file){
+  if(AI_BUSY){ popup('⏳ กำลังอ่านไฟล์ก่อนหน้าอยู่ กรุณารอสักครู่','warn'); return; }
+  const hook=getSheetHook(); if(!hook){ popup('ยังไม่ได้เชื่อมต่อทะเบียนกลาง','warn'); return; }
+  if(file.size>12*1024*1024){ popup('⚠️ ไฟล์ใหญ่เกิน 12MB','warn'); return; }
+  const setS=(h)=>{ const b=$('#aiStatus'); if(b) b.innerHTML=h; };
+  let mime=file.type||''; const nm=(file.name||'').toLowerCase();
+  if(!mime){ if(/\.(heic|heif)$/.test(nm)) mime='image/heic'; else if(/\.pdf$/.test(nm)) mime='application/pdf'; else if(/\.png$/.test(nm)) mime='image/png'; else mime='image/jpeg'; }
+  AI_BUSY=true;
+  setS('<div class="ai-run"><span class="ai-spin"></span> กำลังส่งไฟล์ให้ AI อ่าน…</div>');
+  try{
+    const data=await fileToBase64(file);
+    const reqId='ai'+Date.now()+Math.floor(Math.random()*1e6);
+    const payload=JSON.stringify({action:'aiExtract', sheet:REGISTRY_SHEET, reqId, name:file.name, mime, data});
+    const sent=await xhrPostProgress(hook, payload, frac=>{ setS('<div class="ai-run"><span class="ai-spin"></span> กำลังส่งไฟล์… '+Math.round(frac*100)+'%</div>'); });
+    if(!sent){ setS('<div class="ai-err">❌ ส่งไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง</div>'); AI_BUSY=false; return; }
+    setS('<div class="ai-run"><span class="ai-spin"></span> 🤖 AI กำลังอ่านข้อมูลจากเอกสาร… (ปกติ 10–40 วินาที)</div>');
+    const t0=Date.now();
+    while(Date.now()-t0<180000){
+      await sleepMs(5000);
+      try{ await loadRegistryFromSheet(); }catch(e){}
+      const rec=allRecords().find(r=>r && r.aiReqId===reqId);
+      if(rec){ setS('<div class="ai-ok">✅ AI อ่านเสร็จแล้ว — เปิดร่างให้ตรวจสอบ ตรวจ/แก้ให้ถูกต้องแล้วกดบันทึก</div>'); AI_BUSY=false; openAdminEdit(rec); return; }
+    }
+    setS('<div class="ai-err">⏳ รอผลนานเกินไป — โปรดตรวจว่าตั้งค่า GEMINI_API_KEY แล้ว หรือกดรีเฟรชแล้วมองหา “(ร่าง AI รอตรวจ)” ในทะเบียน</div>');
+  }catch(e){ setS('<div class="ai-err">❌ ผิดพลาด: '+((e&&e.message)||e)+'</div>'); }
+  AI_BUSY=false;
+}
 form.addEventListener('change', e=>{ if(e.target.name==='consentBloodTest' && e.target.checked && e.target.value==='ใช่'){ openVctFromEditor(); } });
 $('#deleteRecord').onclick=async()=>{if(!await confirmDialog('ยืนยันการลบรายการนี้? ข้อมูลที่ลบไม่สามารถกู้คืนได้',{kind:'error',yes:'ลบรายการ',no:'ยกเลิก'}))return;persist(records().filter(r=>r.id!==selectedId));$('#detailDialog').close();renderDashboard();toast('ลบรายการแล้ว')};
 function printSelectedRecord(){ const r=allRecords().find(x=>x.id===selectedId); if(!r)return; $('#pageStyle').textContent=printPageCss(hasVct(r)?'mix':'a4'); $('#printArea').innerHTML=fullDocHtml(pdpaView(r)); $('#detailDialog').close(); document.body.classList.add('printing'); setTimeout(()=>window.print(),60); }
@@ -2022,7 +2052,7 @@ async function updateRecordInSheet(r){
   }
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.27';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.28';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
 var ATTACH_COL='ไฟล์แนบ';   // คอลัมน์เก็บรายการลิงก์ไฟล์แนบ (JSON array)
@@ -2158,6 +2188,42 @@ function icUpdate(ss, name, body){
   try{ if (body.attachUploads) icApplyAttachUploads(ss, name, sh, HH, targetRow, body.attachUploads); }catch(e){}
   try{ if (body.attachResolve) icResolveAttach(ss, name, sh, HH, targetRow, body.attachResolve); }catch(e){}
   return {ok:true, version:IC_VERSION, row:targetRow, updated:updates.length};
+}
+// อ่านภาพ/เอกสาร (base64) ด้วย Gemini แล้วสร้าง "ร่าง" ลงทะเบียนให้แอดมินเปิดมาตรวจ (คืนผลผ่านทะเบียนที่เผยแพร่ไว้)
+function icAiExtract(ss, body){
+  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!key) return {ok:false, error:'ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Script Properties'};
+  var schema = '{'
+    + '"department":"ชื่อหน่วยงาน/หอผู้ป่วย","workGroup":"กลุ่มงาน","staffName":"ชื่อ(ไม่รวมสกุล)","staffName2":"นามสกุล",'
+    + '"staffHn":"HN บุคลากร","phone":"เบอร์โทร","age":"อายุปี(ตัวเลข)","gender":"หญิง|ชาย|ไม่ระบุ","staffType":"ตำแหน่ง",'
+    + '"workYears":"ปีที่ทำงาน(ตัวเลข)","workMonths":"เดือน(ตัวเลข)","incidentDate":"YYYY-MM-DD","incidentTime":"HH:MM","location":"สถานที่เกิดเหตุ",'
+    + '"exposureType":["เลือกจาก: ของแหลมคม, ผิวหนังมีบาดแผล, เยื่อบุตาหรือเนื้อเยื่ออ่อน, อื่น ๆ"],'
+    + '"sharpType":"มีด|แก้ว|เข็มมีรู|เข็มแบบตัน|อื่น ๆ","exposureOther":"รายละเอียดอื่น","bodySite":["ตำแหน่งอวัยวะ"],'
+    + '"incidentDescription":"ลักษณะงานและเหตุการณ์","firstAid":"การปฐมพยาบาล",'
+    + '"sourcePatients":[{"name":"ชื่อผู้ป่วยต้นเหตุ","hn":"HN","hiv":"ผล HIV","hbsAg":"HBsAg","hcv":"Anti-HCV","risk":"ความเสี่ยง"}],'
+    + '"staffRisk":"มี|ไม่มี|ไม่ทราบ|ไม่ได้ถาม","staffRiskDetail":"รายละเอียดเสี่ยง","consentDate":"YYYY-MM-DD","anxietyLevel":"ไม่เลย|มีบ้าง|มีค่อนข้างมาก|มากที่สุด",'
+    + '"pepRegimen":"สูตรยา","pepDose":"ขนาดยา","pepStart":"YYYY-MM-DD","pepHours":"ชม.หลังเกิดเหตุ","pepEnd":"YYYY-MM-DD","pepOutcome":"ผลการรับประทาน","pepDays":"จำนวนวัน","pepNote":"ผลข้างเคียง",'
+    + '"otherTreatment":"การรักษาอื่น","noTreatmentReason":"เหตุผลไม่ได้รักษา","notes":"หมายเหตุ","doctorName":"ชื่อแพทย์ผู้ดูแล"}';
+  var prompt = 'คุณเป็นผู้ช่วยกรอกแบบบันทึกอุบัติเหตุสัมผัสเลือด/สารคัดหลั่งของบุคลากร (IC form) โรงพยาบาลศรีสังวรสุโขทัย.\\n'
+    + 'อ่านข้อความทั้งหมดจากรูป/เอกสารที่แนบ (ลายมือหรือพิมพ์) แล้วสกัดข้อมูลตอบกลับเป็น JSON เท่านั้น ตาม schema นี้:\\n' + schema + '\\n'
+    + 'กติกา: ตอบเป็น JSON ล้วน ไม่ต้องมีคำอธิบาย. ช่องที่อ่านไม่ได้/ไม่มีข้อมูลให้ใส่ค่าว่าง "" หรือ [] . '
+    + 'วันที่ให้เป็น YYYY-MM-DD (แปลง พ.ศ. เป็น ค.ศ. โดยลบ 543). เวลาเป็น HH:MM แบบ 24 ชม. '
+    + 'ตัวเลขให้เป็นตัวเลขอารบิก. exposureType/bodySite ให้เลือกเฉพาะที่มีจริงในเอกสาร. ห้ามเดาข้อมูลที่ไม่ปรากฏ.';
+  var req = { contents:[{ role:'user', parts:[ {text:prompt}, {inline_data:{mime_type:(body.mime||'image/jpeg'), data:(body.data||'')}} ] }], generationConfig:{ temperature:0, response_mime_type:'application/json', maxOutputTokens:2048 } };
+  var resp;
+  try{ resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key), { method:'post', contentType:'application/json', payload:JSON.stringify(req), muteHttpExceptions:true }); }
+  catch(e){ return {ok:false, error:'เรียก Gemini ไม่สำเร็จ: ' + String(e)}; }
+  if (resp.getResponseCode() !== 200) return {ok:false, error:'Gemini HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().slice(0,200)};
+  var text='';
+  try{ var jj = JSON.parse(resp.getContentText()); text = jj.candidates[0].content.parts[0].text || ''; }catch(e){ return {ok:false, error:'อ่านผลลัพธ์ AI ไม่ได้'}; }
+  var fields={};
+  try{ fields = JSON.parse(text); }catch(e){ var m = text.match(/\\{[\\s\\S]*\\}/); try{ fields = m ? JSON.parse(m[0]) : {}; }catch(e2){ fields={}; } }
+  if (!fields || typeof fields !== 'object') fields={};
+  fields.aiReqId = String(body.reqId || '');
+  fields.aiDraft = true;
+  var staffName = String(fields.staffName || '').trim() || '(ร่าง AI รอตรวจ)';
+  var outA = icAppend(ss, body.sheet || '01-บันชีรายชื่อ', { values: { 'ชื่อบุคลากร': staffName, 'JSON': JSON.stringify(fields) } });
+  return {ok:true, version:IC_VERSION, reqId:body.reqId, row:(outA && outA.row) || 0, appended:!!(outA && outA.ok)};
 }
 // บันทึกไฟล์ (base64) ลงโฟลเดอร์ Drive แล้วคืน URL — ถ้าระบุ seq+column จะเขียน URL ลงเซลล์ของแถวนั้นให้ด้วย
 function icSaveFile(ss, name, body){
@@ -2335,6 +2401,10 @@ function doPost(e){
     if (body.action === 'uploadAttach'){
       var outUA = icUploadAttach(ss, body);
       return ContentService.createTextOutput(JSON.stringify(outUA)).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (body.action === 'aiExtract'){
+      var outAI = icAiExtract(ss, body);
+      return ContentService.createTextOutput(JSON.stringify(outAI)).setMimeType(ContentService.MimeType.JSON);
     }
 
     if (!sh){ sh = ss.insertSheet(name); sh.getRange(1,1,1,8).setValues([['ส่วน','ลำดับ','key','คำถาม','ประเภท','ตัวเลือก','จำเป็น','สถานะ']]); }
