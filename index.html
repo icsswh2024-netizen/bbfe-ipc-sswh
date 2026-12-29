@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=206">
+  <link rel="stylesheet" href="styles.css?v=207">
   <style id="pageStyle"></style>
 </head>
 <body>
@@ -158,6 +158,12 @@
           <label class="btn ghost dark attach-add">+ เพิ่มเอกสารแนบ<input type="file" id="attachInput" accept="image/*,application/pdf" multiple hidden></label>
           <small class="attach-hint">แนบได้สูงสุด 10 ไฟล์ • อัปโหลดเก็บใน Google Drive (โฟลเดอร์ IC-อุบัติเหตุ-ไฟล์แนบ) และแสดงท้ายรายงานทุกครั้งที่พรีวิว</small>
         </div>
+        <div class="subsection ai-block hidden" id="aiBlock">
+          <h3>🤖 อ่านจากภาพ/เอกสารด้วย AI (กรอกให้อัตโนมัติ)</h3>
+          <p class="ai-hint">ถ่ายหรือเลือกรูป/สแกน/PDF ของแบบฟอร์มที่กรอกมือ (รองรับ JPG / HEIC / PNG / PDF) แล้ว AI จะอ่านข้อมูลสร้างเป็น “ร่าง” ให้คุณเปิดมาตรวจสอบและบันทึกอีกครั้ง</p>
+          <label class="btn primary ai-add">📷 เลือกภาพ/เอกสารให้ AI อ่าน<input type="file" id="aiInput" accept="image/*,.heic,.heif,application/pdf" hidden></label>
+          <div id="aiStatus" class="ai-status"></div>
+        </div>
         <div class="form-actions"><button type="button" class="btn ghost dark demo-btn hidden" id="fillDemo" title="กรอกข้อมูลตัวอย่างเฉพาะส่วนของโหมดนี้ (เฉพาะแอดมิน)">🧪 ใส่ข้อมูลตัวอย่าง</button><button type="button" class="btn ghost dark hidden" id="viewPrevDoc">📄 ดูเอกสารส่วนก่อนหน้า</button><button type="button" class="btn ghost dark" id="prevBtn">ย้อนกลับ</button><span id="stepLabel">ขั้นตอน 1 จาก 5</span><button type="button" class="btn primary" id="nextBtn">ถัดไป</button><button type="submit" class="btn primary hidden" id="saveBtn">บันทึกข้อมูล</button></div>
       </form>
     </section>
@@ -218,6 +224,6 @@
   </nav>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script src="app.js?v=206"></script>
+  <script src="app.js?v=207"></script>
 </body>
 </html>

@@ -602,3 +602,14 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .attach-prog small{color:#2b7fff;font-weight:600}
 .attach-pending{color:#b26b00;font-weight:600}
 .attach-add.hidden{display:none}
+.ai-block.hidden{display:none}
+.ai-block h3{margin:0 0 4px}
+.ai-hint{color:var(--muted);font-size:13px;margin:0 0 10px}
+.ai-add{display:inline-flex;align-items:center;gap:6px}
+.ai-status{margin-top:10px}
+.ai-status>div{padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.ai-run{background:#eaf2ff;color:#1b5fd9}
+.ai-ok{background:#e6f6ec;color:#1f9d55}
+.ai-err{background:#fdecea;color:#c0392b}
+.ai-spin{width:15px;height:15px;border:2px solid #9bc0ff;border-top-color:#1b5fd9;border-radius:50%;display:inline-block;animation:aispin .8s linear infinite;flex:none}
+@keyframes aispin{to{transform:rotate(360deg)}}
