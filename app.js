@@ -2018,13 +2018,7 @@ async function appendRecordToSheet(r){ const url=getSheetHook(); if(!url) return
     payloadObj={values:slim};
   }
   if(resolveIds.length) payloadObj.attachResolve=resolveIds;   // ให้เซิร์ฟเวอร์ผูกลิงก์ไฟล์แนบจาก attachId
-  const payload=JSON.stringify(payloadObj);
-  if(payload.length < 6500 && !resolveIds.length){   // เล็กพอ + ไม่มีไฟล์แนบใหม่ → JSONP GET
-    const d=await jsonpGet(url,{action:'appendRow', sheet:REGISTRY_SHEET, payload}, 25000);
-    if(d&&d.ok===true) return {ok:true, seq:d.seq};
-    if(d&&d.ok===false) return {ok:false, error:d.error};
-  }
-  // ใหญ่ หรือ JSONP ไม่สำเร็จ → POST (เขียนได้แต่ตรวจผลกลับไม่ได้)
+  // POST อย่างเดียว — ห้ามใช้ JSONP GET เพราะเซิร์ฟเวอร์จะ append+แจ้งเตือนจริง แต่เครือข่ายนี้อ่านผลกลับไม่ได้ → fall through แล้วเขียนซ้ำ (2 แถว/แจ้งเตือน 2 รอบ)
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'appendRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
 // เขียนทับแถวเดิม (ตาม seq) สำหรับเรคคอร์ดจากชีตที่ถูกแก้ไข — ต้อง deploy Apps Script .10 ขึ้นไป
@@ -2044,12 +2038,7 @@ async function updateRecordInSheet(r){
   payloadObj.row=Number(row);                         // อ้างอิงเลขแถวจริง (ไม่ซ้ำ)
   payloadObj.verifyName=String(orig.staffName||rc.staffName||'').trim();   // ตรวจชื่อแถวก่อนเขียน กันทับผิดคน
   if(resolveIds.length) payloadObj.attachResolve=resolveIds;
-  const payload=JSON.stringify(payloadObj);
-  if(payload.length < 6500 && !resolveIds.length){
-    const d=await jsonpGet(url,{action:'updateRow', sheet:REGISTRY_SHEET, payload}, 25000);
-    if(d&&d.ok===true) return {ok:true, row:d.row};
-    if(d&&d.ok===false) return {ok:false, error:d.error};
-  }
+  // POST อย่างเดียว — ไม่ใช้ JSONP GET (ดูเหตุผลใน appendRecordToSheet: กันเขียน/แจ้งเตือนซ้ำ)
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
 const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.28';
