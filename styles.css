@@ -613,3 +613,11 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .ai-err{background:#fdecea;color:#c0392b}
 .ai-spin{width:15px;height:15px;border:2px solid #9bc0ff;border-top-color:#1b5fd9;border-radius:50%;display:inline-block;animation:aispin .8s linear infinite;flex:none}
 @keyframes aispin{to{transform:rotate(360deg)}}
+.summary-block.hidden{display:none}
+.summary-dlg{border:none;border-radius:16px;padding:0;width:min(92vw,620px);box-shadow:0 20px 70px rgba(0,0,0,.3)}
+.summary-dlg::backdrop{background:rgba(0,0,0,.45)}
+.summary-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+.summary-head h3{margin:0}
+.summary-dlg textarea{width:100%;border:none;padding:16px 18px;font:14px/1.6 "Sarabun",system-ui,sans-serif;resize:vertical;box-sizing:border-box;background:#fafbfc;color:#222}
+.summary-foot{display:flex;align-items:center;gap:12px;padding:14px 18px;border-top:1px solid var(--line)}
+.summary-foot span{font-size:13px;font-weight:600}
