@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 213;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 214;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -1087,9 +1087,9 @@ function renderAttachList(){ const box=$('#attachList'); if(!box) return;
     const okBadge = okUp ? '<span class="attach-ok" title="อัปโหลดแล้ว">✓</span>' : '';
     const name = hasLink ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name||'ไฟล์แนบ')}</a>` : `<span>${esc(a.name||'ไฟล์แนบ')}</span>`;
     let meta;
-    if(up){ const pct=a.pct||0; meta=`<div class="attach-prog"><div class="attach-bar"><span style="width:${pct}%"></span></div><small>กำลังอัปโหลด ${pct}%</small></div>`; }
-    else if(hasLink){ meta=`<small>${img?'รูปภาพ':(/pdf/.test(a.mime||'')?'PDF':'ไฟล์')} • อยู่ในระบบแล้ว</small>`; }
-    else if(a.uploaded){ meta=`<small class="attach-done">✓ อัปโหลดแล้ว • ลิงก์จะผูกกับรายงานเมื่อกดบันทึก</small>`; }
+    if(up){ const pct=a.pct||0; const lbl=a.stage==='verify'?'กำลังยืนยันผล…':('กำลังส่งไฟล์ '+pct+'%'); meta=`<div class="attach-prog"><div class="attach-bar"><span style="width:${pct}%"></span></div><small>${lbl}</small></div>`; }
+    else if(hasLink){ meta=`<small class="attach-done">✅ อัปโหลดสำเร็จ • อยู่ใน Google Drive แล้ว</small>`; }
+    else if(a.uploaded){ meta=`<small class="attach-pending">⏳ ส่งไฟล์แล้ว • จะผูกกับรายงานเมื่อกดบันทึก</small>`; }
     else { meta=`<small class="attach-pending">⏳ รอดำเนินการ</small>`; }
     const del = up ? '' : `<button type="button" class="attach-del" data-i="${i}" title="ลบ">✕</button>`;
     return `<div class="attach-item${up?' is-uploading':(okUp?'':' is-pending')}"><div class="attach-thumb">${thumb}${okBadge}</div><div class="attach-info">${name}${meta}</div>${del}</div>`;
@@ -1134,30 +1134,58 @@ async function uploadAttachChunked(url, info, onProgress){
   if(onProgress) onProgress(1);
   return done;
 }
-// อัปโหลดตอนแนบ (มีแถบ %) — ไม่ต้องอ่านลิงก์กลับ; เก็บ attachId ไว้ ให้เซิร์ฟเวอร์ผูกลิงก์ตอนกดบันทึก
+// อ่าน "ชีตไฟล์อัปโหลด" ผ่าน CSV (ช่องทางที่เครือข่าย รพ. อ่านได้จริง) → Map: attachId → {url,name,mime}
+async function fetchUploadsMap(){
+  try{
+    const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),8000);
+    const res=await fetch(UPLOADS_CSV_URL+'&_='+Date.now(),{signal:ctrl.signal,cache:'no-store'}); clearTimeout(timer);
+    if(!res.ok) return null;
+    const rows=parseCSV(await res.text()); if(!rows||!rows.length) return new Map();
+    const head=rows[0].map(h=>String(h||'').trim());
+    const ai=head.indexOf('attachId'), ui=head.indexOf('url'), ni=head.indexOf('name'), mi=head.indexOf('mime');
+    if(ai<0) return new Map();
+    const map=new Map();
+    for(let r=1;r<rows.length;r++){ const id=String(rows[r][ai]||'').trim(); if(id&&!map.has(id)) map.set(id,{url:String(rows[r][ui]||'').trim(),name:String(rows[r][ni]||'').trim(),mime:String(rows[r][mi]||'').trim()}); }
+    return map;
+  }catch(e){ return null; }
+}
+// ยืนยันว่าไฟล์ถึง Drive จริง — วนอ่านชีตไฟล์อัปโหลดจนเจอ attachId (หรือหมดเวลา) คืนลิงก์จริง
+async function confirmUpload(attachId, timeoutMs){
+  const deadline=Date.now()+(timeoutMs||50000);
+  while(Date.now()<deadline){
+    await sleepMs(4000);
+    const map=await fetchUploadsMap();
+    if(map && map.has(attachId)){ const e=map.get(attachId); if(e.url) return e; }
+  }
+  return null;
+}
+// แนบไฟล์: (1) ส่งแบบแบ่งชิ้น (2) ยืนยันผลจริงจากชีต แล้วดึงลิงก์จริงมาเลย — ไม่มีป๊อปอัปหลอก
 async function onAttachFiles(files){
   const hook=getSheetHook();
+  if(!hook){ popup('ยังไม่ได้เชื่อมต่อทะเบียนกลาง — แนบไฟล์ไม่ได้','warn'); return; }
   for(const f of files){
     if(EDIT_ATTACH.length>=ATTACH_MAX){ popup('⚠️ แนบได้สูงสุด '+ATTACH_MAX+' ไฟล์','warn'); break; }
     if(f.size>12*1024*1024){ popup('⚠️ ไฟล์ "'+f.name+'" ใหญ่เกิน 12MB','warn'); continue; }
     let mime=f.type||'application/octet-stream', name=f.name||'ไฟล์แนบ', data;
     const localUrl=/^image\//.test(f.type)?URL.createObjectURL(f):'';
     const attachId='at'+Date.now()+Math.floor(Math.random()*1e6);
-    const item={attachId, url:'', uploaded:false, localUrl, name, mime, uploading:true, pct:0}; EDIT_ATTACH.push(item); renderAttachList(); formDirty=true;
+    const item={attachId, url:'', uploaded:false, confirmed:false, localUrl, name, mime, uploading:true, pct:0, stage:'send'}; EDIT_ATTACH.push(item); renderAttachList(); formDirty=true;
     try{
-      if(/^image\//.test(mime) && !/gif/.test(mime)){   // ย่อรูป (กว้างสุด 1024px JPEG) — ส่งเร็ว/เสถียรขึ้นบนเครือข่ายช้า
+      if(/^image\//.test(mime) && !/gif/.test(mime)){   // ย่อรูป (กว้างสุด 1024px JPEG) — ส่งเร็ว/เสถียรขึ้น
         const du=await fileToDataUrl(f); const small=await shrinkImageDataUrl(du,1024,'image/jpeg',0.6); data=small.slice(small.indexOf(',')+1); mime='image/jpeg'; item.mime=mime; if(!/\.jpe?g$/i.test(name)){ name=name.replace(/\.[^.]+$/,'')+'.jpg'; item.name=name; }
       } else { data=await fileToBase64(f); }
-      // อัปโหลดแบบแบ่งชิ้น (ทนเครือข่ายสะดุด) — แต่ละชิ้นเล็ก + ลองซ้ำเองในตัว
-      item.uploading=true; item.pct=0; renderAttachList();
-      const sent=await uploadAttachChunked(hook, {attachId, name, mime, data}, frac=>{ item.pct=Math.min(98, Math.round(frac*98)); renderAttachList(); });
-      if(sent){ item.uploaded=true; item.uploading=false; item.pct=100; renderAttachList(); toast('✅ อัปโหลด "'+name+'" สำเร็จ'); }
+      // (1) ส่งไฟล์แบบแบ่งชิ้น (ทนเครือข่ายสะดุด)
+      item.stage='send'; item.pct=0; renderAttachList();
+      await uploadAttachChunked(hook, {attachId, name, mime, data}, frac=>{ item.pct=Math.min(90, Math.round(frac*90)); renderAttachList(); });
+      // (2) ยืนยันผลจริงจากชีตไฟล์อัปโหลด — ดึงลิงก์จริง
+      item.stage='verify'; item.pct=95; renderAttachList();
+      const info=await confirmUpload(attachId, 50000);
+      if(info && info.url){ item.url=info.url; item.uploaded=true; item.confirmed=true; item.uploading=false; item.stage=''; item.pct=100; renderAttachList(); toast('✅ อัปโหลด "'+name+'" สำเร็จ'); }
       else {
-        // ส่งไม่ยืนยันหลังลอง 3 ครั้ง — แต่ไฟล์มักถึง Drive แล้ว (เครือข่ายอ่านผลกลับไม่ได้) → เก็บไว้ ให้เซิร์ฟเวอร์ผูกลิงก์ตอนกดบันทึก แทนการลบทิ้ง
-        item.uploaded=true; item.uploading=false; item.pct=100; renderAttachList();
-        popup('⚠️ "'+name+'" เครือข่ายไม่เสถียร ยืนยันผลไม่ได้\n\nระบบส่งไฟล์ไปแล้วและจะพยายามผูกกับรายงานตอนกดบันทึก\nถ้าหลังบันทึกแล้วไม่เห็นเอกสารแนบ กรุณาแนบไฟล์นี้ใหม่อีกครั้ง','warn');
+        // ยืนยันไม่ทันเวลา — ไฟล์มักถึง Drive แล้ว (ชีตอาจยังไม่อัปเดตทัน) → เก็บไว้ ให้เซิร์ฟเวอร์ผูกลิงก์ตอนบันทึก
+        item.uploaded=true; item.confirmed=false; item.uploading=false; item.stage=''; item.pct=100; renderAttachList();
       }
-    }catch(e){ const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ อัปโหลดไม่สำเร็จ: '+((e&&e.message)||e),'error'); }
+    }catch(e){ const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ เตรียมไฟล์ไม่สำเร็จ: '+((e&&e.message)||e),'error'); }
   }
 }
 function docPage1(r){
