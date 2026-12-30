@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 210;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 211;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -1681,7 +1681,11 @@ const STATS_COLLAPSE_KEY='icsswh-stats-collapsed-v1';
 $('#statsFilters').onchange=e=>{ const s=e.target.closest('[data-sf]'); if(!s)return; STATS_F[s.dataset.sf]=s.value; renderDashboard($('#search').value); };
 $('#tabbar').onclick=e=>{const btn=e.target.closest('button'); if(!btn)return; const t=btn.dataset.tab; if(t==='home')goHome(); else if(t==='new')openStaffNew(); else if(t==='icn')openDashboard('icn'); else if(t==='records')openDashboard('records');};
 $('#vctBack').onclick=()=>$('#vct').close();
-$('#vctSave').onclick=()=>{ const r=records().find(x=>x.id===vctRecordId); if(!r)return; r.vct=collectVct(); commitSave(r); toast('บันทึกเอกสารแนบ VCT แล้ว'); $('#vct').close(); };
+$('#vctSave').onclick=async()=>{ const r=records().find(x=>x.id===vctRecordId); if(!r)return; r.vct=collectVct(); commitSave(r); toast('บันทึกเอกสารแนบ VCT แล้ว'); $('#vct').close();
+  if(await confirmDialog('บันทึกเอกสารแนบ VCT แล้ว ✅\n\nต้องการพิมพ์ หรือบันทึกไฟล์เอกสารแนบ VCT หรือไม่?',{kind:'ask',yes:'พิมพ์ / บันทึกไฟล์',no:'ยังไม่ต้อง'})){
+    reportRecord={...r}; openReportHtml(`<div class="a5-page">${vctPage1(r)}</div><div class="a5-page land">${vctPage2(r)}</div><div class="a5-page land">${vctPage3(r)}</div>`, ()=>openVct(r), 'a5');
+  }
+};
 function vctDraft(){ const r=records().find(x=>x.id===vctRecordId); if(!r)return null; return {r, draft:{...r,vct:collectVct()}}; }
 $('#vctPreview1').onclick=()=>{ const c=vctDraft(); if(!c)return; reportRecord=c.draft; openReportHtml(`<div class="a5-page">${vctPage1(c.draft)}</div>`, ()=>openVct(c.r), 'a5'); };
 $('#vctPreview2').onclick=()=>{ const c=vctDraft(); if(!c)return; reportRecord=c.draft; openReportHtml(`<div class="a5-page land">${vctPage2(c.draft)}</div><div class="a5-page land">${vctPage3(c.draft)}</div>`, ()=>openVct(c.r), 'a5'); };
@@ -1703,7 +1707,7 @@ function validateRequired(){ const list=[], seen=new Set(), seenLabel=new Set();
 form.onsubmit=async e=>{e.preventDefault();
   const miss=validateRequired();
   if(miss.list.length){ if(miss.first){ miss.first.scrollIntoView({block:'center',behavior:'smooth'}); miss.first.classList.add('field-missing'); setTimeout(()=>miss.first.classList.remove('field-missing'),2400); try{miss.first.focus({preventScroll:true});}catch(e){} } const shown=miss.list.slice(0,12); const more=miss.list.length-shown.length; popup('กรอกข้อมูลไม่ครบ กรุณากรอกให้ครบ:\n• '+shown.join('\n• ')+(more>0?`\n…และอีก ${more} รายการ`:''),'warn'); return; }
-  const data=formDataObject(); if(formMode==='staff' && data.consentBloodTest==='ใช่'){ const ex=data.id?records().find(x=>x.id===data.id):null; if(!ex||!hasVct(ex)){ if(await confirmDialog('บุคลากรยินยอมให้ตรวจเลือด แต่ยังไม่ได้บันทึกเอกสารแนบ VCT ต้องการกรอกเอกสารแนบ VCT ตอนนี้หรือไม่?',{kind:'ask',yes:'กรอก VCT ตอนนี้',no:'ข้ามไปก่อน'})){ openVctFromEditor(); return; } } } pendingSave=data; $('#warnDialog').showModal();};
+  const data=formDataObject(); pendingSave=data; $('#warnDialog').showModal();};
 $('#warnCancel').onclick=()=>{ $('#warnDialog').close(); pendingSave=null; };
 function fitPreview(){ const vp=$('.a4-viewport'); if(!vp)return; const avail=vp.clientWidth-20; vp.querySelectorAll('.a4-page,.a5-page').forEach(pg=>{ const w=pg.classList.contains('a5-page')?(pg.classList.contains('land')?794:559):794; const s=Math.min(1, avail/w); const h=pg.offsetHeight; pg.style.zoom=''; if(s>=1){ pg.style.transform=''; pg.style.margin='0 auto 18px'; return; } pg.style.transformOrigin='top left'; pg.style.transform=`scale(${s})`; const gap=18; pg.style.marginTop='0'; pg.style.marginRight=`${-(w*(1-s))}px`; pg.style.marginBottom=`${gap-(h*(1-s))}px`; pg.style.marginLeft=`${Math.max(0,(avail-w*s)/2)}px`; }); }
 // preview dialog states: 'save' (edit + confirm), 'ref' (read-only close), 'report' (edit + print/PDF + close)
@@ -1766,7 +1770,17 @@ $('#previewPrint').onclick=()=>printReport();
 $('#previewPdf').onclick=e=>savePdf(reportHtml, pdfFileName(reportRecord, reportPaper==='a5'?'VCT':'Form-IC'), e.currentTarget);   // ดาวน์โหลดไฟล์ PDF ลงอุปกรณ์
 window.addEventListener('resize',()=>{ if($('#previewDialog').open) fitPreview(); });
 $('#previewEdit').onclick=()=>{ $('#previewDialog').close(); if(previewState==='report'){ if(reportEditFn) reportEditFn(); } else if(previewState!=='ref'){ pendingSave=null; } };
-$('#previewConfirm').onclick=()=>{ if(previewState==='report'){ $('#previewDialog').close(); return; } if(!pendingSave)return; const wasNew=!pendingSave.id; commitSave(pendingSave); pendingSave=null; $('#previewDialog').close(); if(!wasNew) toast('✏️ บันทึกการแก้ไขแล้ว'); editorBack(); };   // เรคคอร์ดใหม่: commitSave เขียนลงชีต + เด้งป๊อปอัพผลเดียวชัดเจน (ไม่ต้อง toast ซ้ำ)
+$('#previewConfirm').onclick=async()=>{ if(previewState==='report'){ $('#previewDialog').close(); return; } if(!pendingSave)return; const wasNew=!pendingSave.id; const savedData=pendingSave; commitSave(savedData); pendingSave=null; $('#previewDialog').close(); if(!wasNew) toast('✏️ บันทึกการแก้ไขแล้ว'); await offerVctAfterSave(savedData); };
+// หลังบันทึกเสร็จ — ถ้าบุคลากรยินยอมให้ตรวจเลือด ค่อยถามว่าจะกรอก/พิมพ์เอกสารแนบ VCT หรือไม่
+async function offerVctAfterSave(data){
+  if(formMode==='staff' && data && data.consentBloodTest==='ใช่'){
+    const rec=records().find(x=>x.id===data.id);
+    if(rec && await confirmDialog('บันทึกเรียบร้อย ✅\n\nบุคลากรยินยอมให้ตรวจเลือด — ต้องการกรอก/แก้ไข แล้วพิมพ์เอกสารแนบ VCT หรือไม่?',{kind:'ask',yes:'กรอก/พิมพ์ VCT',no:'ยังไม่ต้อง'})){
+      openVct(rec); return;
+    }
+  }
+  editorBack();
+}   // เรคคอร์ดใหม่: commitSave เขียนลงชีต + เด้งป๊อปอัพผลเดียวชัดเจน (ไม่ต้อง toast ซ้ำ)
 $('#warnDialog').addEventListener('cancel',()=>{ pendingSave=null; });
 $('#previewDialog').addEventListener('cancel',()=>{ pendingSave=null; });
 function openRecord(id){ selectedId=id; const r=allRecords().find(x=>x.id===selectedId); if(!r)return;
@@ -1887,7 +1901,7 @@ $('#summaryCopy')?.addEventListener('click', async()=>{
   try{ await navigator.clipboard.writeText(ta.value); if(msg){ msg.textContent='✅ คัดลอกแล้ว — วางในไลน์ได้เลย'; msg.style.color='#1f9d55'; } toast('✅ คัดลอกข้อความสรุปแล้ว'); }
   catch(e){ try{ ta.removeAttribute('readonly'); ta.focus(); ta.select(); document.execCommand('copy'); ta.setAttribute('readonly','true'); if(msg){ msg.textContent='✅ คัดลอกแล้ว'; msg.style.color='#1f9d55'; } }catch(e2){ if(msg){ msg.textContent='⚠️ คัดลอกไม่สำเร็จ กดค้างที่ข้อความเพื่อคัดลอกเอง'; msg.style.color='#c0392b'; } } }
 });
-form.addEventListener('change', e=>{ if(e.target.name==='consentBloodTest' && e.target.checked && e.target.value==='ใช่'){ openVctFromEditor(); } });
+// (เอาการเด้งใบ VCT ตอนติ๊ก "ยินยอมให้ตรวจเลือด" ออก — ให้บันทึกก่อน แล้วค่อยถามเรื่อง VCT ภายหลัง)
 $('#deleteRecord').onclick=async()=>{if(!await confirmDialog('ยืนยันการลบรายการนี้? ข้อมูลที่ลบไม่สามารถกู้คืนได้',{kind:'error',yes:'ลบรายการ',no:'ยกเลิก'}))return;persist(records().filter(r=>r.id!==selectedId));$('#detailDialog').close();renderDashboard();toast('ลบรายการแล้ว')};
 function printSelectedRecord(){ const r=allRecords().find(x=>x.id===selectedId); if(!r)return; $('#pageStyle').textContent=printPageCss(hasVct(r)?'mix':'a4'); $('#printArea').innerHTML=fullDocHtml(pdpaView(r)); $('#detailDialog').close(); document.body.classList.add('printing'); setTimeout(()=>window.print(),60); }
 const APPT_PAGE_CSS='@page{size:148mm 105mm;margin:0}';   // บัตรนัด A6 แนวนอน
