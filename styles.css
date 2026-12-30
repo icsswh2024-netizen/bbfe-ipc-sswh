@@ -621,3 +621,34 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .summary-dlg textarea{width:100%;border:none;padding:16px 18px;font:14px/1.6 "Sarabun",system-ui,sans-serif;resize:vertical;box-sizing:border-box;background:#fafbfc;color:#222}
 .summary-foot{display:flex;align-items:center;gap:12px;padding:14px 18px;border-top:1px solid var(--line)}
 .summary-foot span{font-size:13px;font-weight:600}
+
+/* ===== หน้าหลัก: ปุ่มไล่เฉดส้ม-เหลืองพรีเมียม ===== */
+.menu-card{background:linear-gradient(140deg,#fff6dd 0%,#ffe4a3 48%,#ffd36e 100%);border:1px solid #f1c667;color:#5c3f12;box-shadow:0 10px 26px rgba(214,138,20,.18),inset 0 1px 0 rgba(255,255,255,.7)}
+.menu-card small{color:#86611f}
+.menu-card .menu-icon{background:linear-gradient(135deg,#ffb52e,#ff8f1f);color:#fff;box-shadow:0 4px 12px rgba(255,140,30,.4)}
+.menu-card .menu-arrow{color:#b06f12}
+.menu-card:hover{transform:translateY(-3px);border-color:#e0a93a;box-shadow:0 16px 38px rgba(214,138,20,.30),inset 0 1px 0 rgba(255,255,255,.8)}
+.menu-card.feature{background:linear-gradient(140deg,#ffc840 0%,#ff9416 55%,#f9770a 100%);border-color:transparent;color:#fff;box-shadow:0 13px 34px rgba(249,119,10,.4),inset 0 1px 0 rgba(255,255,255,.45)}
+.menu-card.feature small{color:#fff1d6}
+.menu-card.feature .menu-icon{background:rgba(255,255,255,.26);color:#fff;box-shadow:none}
+.menu-card.feature .menu-arrow{color:#fff}
+.menu-card.tint2,.menu-card.tint3{background:linear-gradient(140deg,#fff6dd 0%,#ffe4a3 48%,#ffd36e 100%);border-color:#f1c667;color:#5c3f12}
+.menu-card.tint2 .menu-icon,.menu-card.tint3 .menu-icon{background:linear-gradient(135deg,#ffb52e,#ff8f1f);color:#fff}
+.menu-card.tint2 .menu-arrow,.menu-card.tint3 .menu-arrow{color:#b06f12}
+
+/* ===== ปุ่มอ้างอิงหน้าหลัก (แนวทาง/ใบส่ง LAB) ===== */
+.ref-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:30px}
+.ref-card{display:flex;align-items:center;justify-content:center;gap:10px;padding:17px 18px;border-radius:14px;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:#5c3f12;background:linear-gradient(140deg,#fff8e6,#ffe1a2);border:1px solid #f1c667;box-shadow:0 6px 18px rgba(214,138,20,.15),inset 0 1px 0 rgba(255,255,255,.7);transition:.2s;text-align:center}
+.ref-card b{font-weight:700}
+.ref-card:hover{transform:translateY(-2px);border-color:#e0a93a;box-shadow:0 12px 26px rgba(214,138,20,.26)}
+.ref-ic{font-size:20px;flex:none}
+@media(max-width:780px){.ref-grid{grid-template-columns:1fr}}
+
+/* ===== ไดอะล็อกเอกสารอ้างอิง ===== */
+.ref-dlg{border:none;border-radius:16px;padding:0;width:min(960px,96vw);box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.ref-dlg::backdrop{background:rgba(0,0,0,.5)}
+.ref-dlg:not([open]){display:none}
+.ref-dlg[open]{display:flex;flex-direction:column;height:90vh;height:90dvh}
+.ref-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);flex:none}
+.ref-head h3{margin:0;font-size:18px}
+.ref-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:18px;background:#f4f6f8}

@@ -1653,6 +1653,21 @@ $('#userBadge')&&($('#userBadge').onclick=async()=>{ if(AUTH && await confirmDia
 applyAuthUI();
 renderMenu();
 $('.menu-grid').onclick=e=>{const card=e.target.closest('.menu-card'); if(!card)return; const go=card.dataset.go; if(go==='new'){openStaffNew();} else if(go==='records'){openDashboard('records');} else if(go==='admin'){openDashboard('admin');} else if(go==='icn'){openDashboard('icn');} else if(go==='vct'){openDashboard('vct');}};
+// เปิดเอกสารอ้างอิง (แนวทาง/ตัวอย่างใบส่ง LAB) จากหน้าหลัก — ไม่ต้องล็อกอิน
+function openReference(k){
+  const dlg=$('#refDlg'), body=$('#refBody'), title=$('#refTitle'); if(!dlg||!body) return;
+  let html='', t='อ้างอิง';
+  if(k==='flow'){ t='🧭 แนวทางการปฏิบัติ'; const docs=docsFor('flow').concat(docsFor('doc')); html=`<div class="notice admin-hint icn-flow">${icnFlowHtml()}</div>`+docViewerHtml(docs); }
+  else { const kind=k==='lab-staff'?'staff':'patient'; t=k==='lab-staff'?'🧾 ตัวอย่างใบส่ง LAB (เจ้าหน้าที่)':'🧾 ตัวอย่างใบส่ง LAB (ผู้ป่วย)'; const docs=docsFor(k);
+    if(docs.length) html=docViewerHtml(docs);
+    else html=`<div class="lab-wrap"><div class="lab-actions"><span class="lab-hint">ตัวอย่างแบบฟอร์ม — พิมพ์หรือบันทึก PDF ไปใช้ได้</span><button type="button" class="btn ghost dark" data-labprint="${kind}">🖨 พิมพ์แบบฟอร์ม</button></div><div class="a4-viewport lab-view">${labReqHtml(kind)}</div></div>`;
+  }
+  title.textContent=t; body.innerHTML=html; dlg.showModal();
+  requestAnimationFrame(()=>{ const wrap=body.querySelector('.lab-view'); if(wrap){ const pg=wrap.querySelector('.a4-page'); if(pg){ const s=Math.min(1,(wrap.clientWidth-4)/794); pg.style.transformOrigin='top left'; pg.style.transform=`scale(${s})`; wrap.style.height=(pg.offsetHeight*s+6)+'px'; } } });
+}
+$('.ref-grid')?.addEventListener('click', e=>{ const c=e.target.closest('.ref-card'); if(c) openReference(c.dataset.ref); });
+$('#refClose')?.addEventListener('click', ()=>$('#refDlg')?.close());
+$('#refBody')?.addEventListener('click', e=>{ const b=e.target.closest('[data-labprint]'); if(b) openReportHtml(labReqHtml(b.dataset.labprint), null, 'a4'); });
 $('#statsReset').onclick=()=>{ statsApplyDefaults(); renderStatsFilters(); renderDashboard($('#search').value); };
 $('#statsPrint').onclick=()=>openReportHtml(statsReportHtml(), null, 'a4');
 // ยุบ/ขยายแดชบอร์ดสถิติ — ค่าเริ่มต้นยุบไว้ จำสถานะไว้ในเครื่อง
