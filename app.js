@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 214;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 215;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -419,12 +419,55 @@ const baselineNames = [['hemoglobin','Hemoglobin (mg%)'],['hematocrit','Hematocr
 function segmented(name, options) { options = options || OPTIONS.testResult; return `<div class="segmented">${options.map(o => `<label><input type="radio" name="${name}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('')}</div>`; }
 function labLabel(n, def) { return (FIELD_CFG[n] && FIELD_CFG[n].label) || def; }
 function labItem(n, def) { return `<div class="lab-item"><span>${esc(labLabel(n, def))}</span>${segmented(n, fieldOptions(n) || OPTIONS.testResult)}</div>`; }
+// ===== วันนัดติดตามผลเลือด: คำนวณตามปฏิทินไทย เลี่ยงเสาร์-อาทิตย์ + วันหยุดราชการ =====
+// วันหยุดราชการแบบตายตัว (ทุกปี) — ปีใหม่/จักรี/สงกรานต์/ฉัตรมงคล/วันเฉลิมฯ/ปิยมหาราช/พ่อ-แม่/รัฐธรรมนูญ/สิ้นปี
+const TH_FIXED_HOLIDAYS=['01-01','04-06','04-13','04-14','04-15','05-04','06-03','07-28','08-12','10-13','10-23','12-05','12-10','12-31'];
+// วันหยุดเคลื่อนที่/พิเศษ (รวมวันชดเชย) — แก้ไข/เพิ่มได้ตามประกาศ ครม.แต่ละปี
+const TH_HOLIDAYS_BY_YEAR={
+  2025:['02-12','05-12','07-10','07-11'],
+  2026:['03-03','06-01','07-29','07-30','12-16'],
+  2027:['02-21','05-20','07-19']
+};
+function thaiHolidaySet(year){ const s=new Set(); TH_FIXED_HOLIDAYS.forEach(md=>s.add(year+'-'+md)); (TH_HOLIDAYS_BY_YEAR[year]||[]).forEach(md=>s.add(year+'-'+md)); return s; }
+function isoOfDate(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function addMonthsIso(iso,n){ const p=String(iso||'').split('-').map(Number); if(p.length<3||!p[0]) return null; return new Date(p[0], p[1]-1+n, p[2]); }
+function nextThaiWorkday(d){ const g=new Date(d); for(let i=0;i<40;i++){ const dow=g.getDay(); if(dow!==0 && dow!==6 && !thaiHolidaySet(g.getFullYear()).has(isoOfDate(g))) return isoOfDate(g); g.setDate(g.getDate()+1); } return isoOfDate(g); }
+function computeFollowAppoints(incidentIso){ if(!incidentIso) return null; const a={}; [1,3,6].forEach(m=>{ const d=addMonthsIso(incidentIso,m); a[m]=d?nextThaiWorkday(d):''; }); return a; }
+function runFollowAppoints(){
+  const inc=form.incidentDate&&form.incidentDate.value; if(!inc){ popup('กรุณากรอก “วันที่เกิดเหตุ” ก่อน เพื่อคำนวณวันนัดติดตาม','warn'); return; }
+  const a=computeFollowAppoints(inc); if(!a){ popup('คำนวณวันนัดไม่สำเร็จ','warn'); return; }
+  [1,3,6].forEach(m=>{ const el=form['follow'+m+'Appoint']; if(el){ el.value=a[m]; try{markFilled(el);}catch(e){} } });
+  formDirty=true; toast('📅 รันวันนัดแล้ว — ตรวจสอบ/แก้ไขวันได้');
+}
+function appointSlipHtml(r){
+  const name=[r.staffName,r.staffName2].filter(x=>x&&String(x).trim()).join(' ').trim()||'______________________';
+  const rowFU=(m)=>{ const d=r['follow'+m+'Appoint']; const done=(r['follow'+m+'Done']==='1'||r['follow'+m+'Done']===true); return `<tr><td class="c">เดือนที่ ${m}</td><td>${d?thaiDate(d):'……… / ……… / ……………'}</td><td class="c">${done?'✔ เจาะแล้ว':'☐'}</td></tr>`; };
+  return `<div class="slip">
+    <div class="slip-head"><div class="slip-tt">ใบนัดตรวจติดตามผลเลือด</div><div class="slip-sub">หน่วยงานควบคุมการติดเชื้อ (IC) • โรงพยาบาลศรีสังวรสุโขทัย</div></div>
+    <div class="slip-row"><span>ชื่อ-สกุล</span><b>${esc(name)}</b></div>
+    <div class="slip-row"><span>HN</span><b>${esc(r.staffHn||'—')}</b><span style="margin-left:18px">หน่วยงาน</span><b>${esc(r.department||'—')}</b></div>
+    <div class="slip-row"><span>วันที่เกิดอุบัติเหตุสัมผัส</span><b>${r.incidentDate?thaiDate(r.incidentDate):'—'}</b></div>
+    <table class="slip-tbl"><thead><tr><th>นัดครั้งที่</th><th>วันนัดตรวจ</th><th>สถานะ</th></tr></thead><tbody>${rowFU(1)}${rowFU(3)}${rowFU(6)}</tbody></table>
+    <div class="slip-note">* กรุณามาตรวจตามวันนัด หากติดภารกิจให้เลื่อนภายในสัปดาห์เดียวกัน • วันนัดคำนวณเลี่ยงวันหยุดราชการแล้ว</div>
+    <div class="slip-sign"><div><div class="slip-line"></div>เจ้าหน้าที่ผู้นัด</div><div><div class="slip-line"></div>ผู้รับการตรวจ</div></div>
+  </div>`;
+}
+function printAppointSlip(){
+  const d=formDataObject();
+  if(!(d.follow1Appoint||d.follow3Appoint||d.follow6Appoint)){ popup('ยังไม่มีวันนัด — กด “รันวันนัดอัตโนมัติ” หรือกรอกวันนัดก่อน','warn'); return; }
+  reportRecord={...d}; openReportHtml(`<div class="a5-page">${appointSlipHtml(d)}</div>`, null, 'a5');
+}
 function buildDynamicFields() {
   $('#staffLabs').innerHTML = staffLabNames.map(([n,l]) => labItem(n,l)).join('');
   $('#consents').innerHTML = consentNames.map(([n,l]) => `<div class="consent-row"><span>${esc(labLabel(n,l))}</span>${segmented(n, fieldOptions(n) || OPTIONS.consent)}</div>`).join('');
   $('#baselineLabs').innerHTML = baselineNames.map(([n,l]) => `<label>${esc(labLabel(n,l))}<input name="${n}"></label>`).join('');
   const groups = [{m:'1',labs:[['HIV','Anti HIV'],['HCV','Anti HCV']]},{m:'3',labs:[['HIV','Anti HIV']]},{m:'6',labs:[['HIV','Anti HIV'],['HbsAg','HBsAg'],['HCV','Anti HCV']]}];
-  $('#followups').innerHTML = groups.map(g => `<section class="followup"><h3>เดือนที่ ${g.m} หลังเกิดอุบัติเหตุ</h3><div class="grid cols-2"><label>วันที่ตรวจ<input type="date" name="follow${g.m}Date"></label><label>เหตุผลที่ไม่ได้ตรวจ<input name="follow${g.m}Reason"></label></div><div class="lab-grid">${g.labs.map(([k,l])=>labItem(`follow${g.m}${k}`,l)).join('')}</div></section>`).join('');
+  $('#followups').innerHTML =
+    `<div class="fu-tools"><button type="button" class="btn ghost dark" id="runAppointBtn">📅 รันวันนัดอัตโนมัติ</button><button type="button" class="btn ghost dark" id="printAppointBtn">🖨 พิมพ์ใบนัด</button><small class="fu-note">คำนวณจากวันเกิดเหตุ +1/3/6 เดือน เลี่ยงเสาร์-อาทิตย์และวันหยุดราชการ — แก้วันได้เอง และติ๊ก “เจาะแล้ว” เมื่อตรวจจริง</small></div>`
+    + groups.map(g => `<section class="followup"><h3>เดือนที่ ${g.m} หลังเกิดอุบัติเหตุ</h3>`
+      + `<div class="grid cols-2"><label>📅 วันนัดตรวจ<input type="date" name="follow${g.m}Appoint"></label><label class="fu-done"><input type="checkbox" name="follow${g.m}Done" value="1"><span>✔ เจาะแล้ว (ตรวจตามนัด)</span></label></div>`
+      + `<div class="grid cols-2"><label>วันที่ตรวจจริง<input type="date" name="follow${g.m}Date"></label><label>เหตุผลที่ไม่ได้ตรวจ<input name="follow${g.m}Reason"></label></div>`
+      + `<div class="lab-grid">${g.labs.map(([k,l])=>labItem(`follow${g.m}${k}`,l)).join('')}</div></section>`).join('');
 }
 // ---- Source patient (repeatable) ----
 // Handled by the repeatable patient cards — must NOT be auto-generated from the "fields" sheet tab
@@ -977,7 +1020,7 @@ let MULTI_FIELDS = new Set(['exposureType', 'bodySite']); // fields whose value 
 function formDataObject(){ const fd=new FormData(form), out={}; for(const [k,v] of fd){ if(MULTI_FIELDS.has(k)){ (out[k]??=[]).push(v); } else out[k]=v.trim?.()??v; } MULTI_FIELDS.forEach(k=>{ if(!out[k]) out[k]=[]; }); out.sourcePatients=collectSourcePatients(); const p0=out.sourcePatients[0]||{}; out.sourceName=p0.name||''; out.sourceHn=p0.hn||''; out.sourceHiv=p0.hiv||''; out.sourceHbsAg=p0.hbsAg||''; out.sourceHcv=p0.hcv||''; out.sourceRisk=p0.risk||''; out.sourceRiskDetail=p0.riskDetail||'';
   out.attachments=EDIT_ATTACH.filter(a=>a&&(a.url||a.uploaded)).map(a=>({attachId:a.attachId,url:a.url||'',uploaded:!!a.uploaded,localUrl:a.localUrl||'',name:a.name,mime:a.mime}));   // ลิงก์(ถ้ามี) + attachId (ให้เซิร์ฟเวอร์ผูกลิงก์ตอนบันทึก) + พรีวิวในเครื่อง
   return out; }
-function fillForm(record){ resetForm(); Object.entries(record).forEach(([k,v])=>{ const els=$$(`[name="${CSS.escape(k)}"]`,form); if(!els.length)return; if(Array.isArray(v)){ els.forEach(e=>e.checked=v.includes(e.value)); } else if(els[0].type==='radio'){ els.forEach(e=>e.checked=e.value===v); } else { let vv=(els[0].name==='staffType')?posCode(v):v; if(els[0].tagName==='SELECT'&&vv&&![...els[0].options].some(o=>o.value===vv)) els[0].add(new Option(els[0].name==='staffType'?posLabel(vv):vv,vv)); els[0].value=vv??''; } }); $('#formTitle').textContent='แก้ไขบันทึกเหตุการณ์'; $('#saveState').textContent=`แก้ไขล่าสุด ${thaiDate((record.updatedAt||record.createdAt||'').slice(0,10))}`; renderSourcePatients((record.sourcePatients&&record.sourcePatients.length)?record.sourcePatients:[{name:record.sourceName,hn:record.sourceHn,hiv:record.sourceHiv,hbsAg:record.sourceHbsAg,hcv:record.sourceHcv,risk:record.sourceRisk,riskDetail:record.sourceRiskDetail}]); updateAllOther(); updateSoundex(); refreshFilledState(); }
+function fillForm(record){ resetForm(); Object.entries(record).forEach(([k,v])=>{ const els=$$(`[name="${CSS.escape(k)}"]`,form); if(!els.length)return; if(Array.isArray(v)){ els.forEach(e=>e.checked=v.includes(e.value)); } else if(els[0].type==='radio'){ els.forEach(e=>e.checked=e.value===v); } else if(els[0].type==='checkbox'){ els[0].checked=(v===true||v==='1'||v==='true'||v===els[0].value); } else { let vv=(els[0].name==='staffType')?posCode(v):v; if(els[0].tagName==='SELECT'&&vv&&![...els[0].options].some(o=>o.value===vv)) els[0].add(new Option(els[0].name==='staffType'?posLabel(vv):vv,vv)); els[0].value=vv??''; } }); $('#formTitle').textContent='แก้ไขบันทึกเหตุการณ์'; $('#saveState').textContent=`แก้ไขล่าสุด ${thaiDate((record.updatedAt||record.createdAt||'').slice(0,10))}`; renderSourcePatients((record.sourcePatients&&record.sourcePatients.length)?record.sourcePatients:[{name:record.sourceName,hn:record.sourceHn,hiv:record.sourceHiv,hbsAg:record.sourceHbsAg,hcv:record.sourceHcv,risk:record.sourceRisk,riskDetail:record.sourceRiskDetail}]); updateAllOther(); updateSoundex(); refreshFilledState(); }
 
 // ---- Signature pad: sign with finger / mouse in section 3, stored as a PNG data URL in field "sign" ----
 let signCtx=null, signDrawing=false, signHasInk=false, signLast=null;
@@ -1850,6 +1893,7 @@ $('.dialog-close').onclick=()=>$('#detailDialog').close();
 $('#editRecord').onclick=()=>{const r=allRecords().find(x=>x.id===selectedId);if(r){$('#detailDialog').close(); chooseEdit(r);}};  // allRecords → หาเรคคอร์ดจากชีตเจอด้วย (แอดมินแก้ไข+บันทึกกลับได้)
 $('#attachVctBtn').onclick=openVctFromEditor;
 $('#attachInput')?.addEventListener('change', e=>{ const fs=[...e.target.files]; e.target.value=''; if(fs.length) onAttachFiles(fs); });
+$('#followups')?.addEventListener('click', e=>{ if(e.target.closest('#runAppointBtn')) runFollowAppoints(); else if(e.target.closest('#printAppointBtn')) printAppointSlip(); });
 $('#attachList')?.addEventListener('click', e=>{ const b=e.target.closest('.attach-del'); if(!b)return; const i=+b.dataset.i; if(i>=0 && i<EDIT_ATTACH.length){ EDIT_ATTACH.splice(i,1); renderAttachList(); formDirty=true; } });
 let AI_BUSY=false;
 $('#aiInput')?.addEventListener('change', e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(f) onAiFile(f); });
