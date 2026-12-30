@@ -624,9 +624,9 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 
 /* ===== ปุ่มอ้างอิงหน้าหลัก (แนวทาง/ใบส่ง LAB) — เฉดส้ม-เหลืองพรีเมียม ===== */
 .ref-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:30px}
-.ref-card{display:flex;align-items:center;justify-content:center;gap:10px;padding:17px 18px;border-radius:14px;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:#5c3f12;background:linear-gradient(140deg,#fff8e6,#ffe1a2);border:1px solid #f1c667;box-shadow:0 6px 18px rgba(214,138,20,.15),inset 0 1px 0 rgba(255,255,255,.7);transition:.2s;text-align:center}
+.ref-card{display:flex;align-items:center;justify-content:center;gap:10px;padding:17px 18px;border-radius:14px;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:#fff;background:linear-gradient(135deg,#ffb020 0%,#ff8a0a 55%,#f26a00 100%);border:1px solid #e06a00;box-shadow:0 8px 22px rgba(240,120,0,.32),inset 0 1px 0 rgba(255,255,255,.35);transition:.2s;text-align:center;text-shadow:0 1px 2px rgba(150,70,0,.3)}
 .ref-card b{font-weight:700}
-.ref-card:hover{transform:translateY(-2px);border-color:#e0a93a;box-shadow:0 12px 26px rgba(214,138,20,.26)}
+.ref-card:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(240,120,0,.42);filter:brightness(1.05)}
 .ref-ic{font-size:20px;flex:none}
 @media(max-width:780px){.ref-grid{grid-template-columns:repeat(3,1fr);gap:8px}.ref-card{flex-direction:column;gap:5px;padding:12px 8px;font-size:12px;border-radius:12px;line-height:1.25}.ref-ic{font-size:22px}}
 
