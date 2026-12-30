@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 215;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 216;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -419,43 +419,20 @@ const baselineNames = [['hemoglobin','Hemoglobin (mg%)'],['hematocrit','Hematocr
 function segmented(name, options) { options = options || OPTIONS.testResult; return `<div class="segmented">${options.map(o => `<label><input type="radio" name="${name}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('')}</div>`; }
 function labLabel(n, def) { return (FIELD_CFG[n] && FIELD_CFG[n].label) || def; }
 function labItem(n, def) { return `<div class="lab-item"><span>${esc(labLabel(n, def))}</span>${segmented(n, fieldOptions(n) || OPTIONS.testResult)}</div>`; }
-// ===== วันนัดติดตามผลเลือด: คำนวณตามปฏิทินไทย เลี่ยงเสาร์-อาทิตย์ + วันหยุดราชการ =====
-// วันหยุดราชการแบบตายตัว (ทุกปี) — ปีใหม่/จักรี/สงกรานต์/ฉัตรมงคล/วันเฉลิมฯ/ปิยมหาราช/พ่อ-แม่/รัฐธรรมนูญ/สิ้นปี
-const TH_FIXED_HOLIDAYS=['01-01','04-06','04-13','04-14','04-15','05-04','06-03','07-28','08-12','10-13','10-23','12-05','12-10','12-31'];
-// วันหยุดเคลื่อนที่/พิเศษ (รวมวันชดเชย) — แก้ไข/เพิ่มได้ตามประกาศ ครม.แต่ละปี
-const TH_HOLIDAYS_BY_YEAR={
-  2025:['02-12','05-12','07-10','07-11'],
-  2026:['03-03','06-01','07-29','07-30','12-16'],
-  2027:['02-21','05-20','07-19']
-};
-function thaiHolidaySet(year){ const s=new Set(); TH_FIXED_HOLIDAYS.forEach(md=>s.add(year+'-'+md)); (TH_HOLIDAYS_BY_YEAR[year]||[]).forEach(md=>s.add(year+'-'+md)); return s; }
-function isoOfDate(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function addMonthsIso(iso,n){ const p=String(iso||'').split('-').map(Number); if(p.length<3||!p[0]) return null; return new Date(p[0], p[1]-1+n, p[2]); }
-function nextThaiWorkday(d){ const g=new Date(d); for(let i=0;i<40;i++){ const dow=g.getDay(); if(dow!==0 && dow!==6 && !thaiHolidaySet(g.getFullYear()).has(isoOfDate(g))) return isoOfDate(g); g.setDate(g.getDate()+1); } return isoOfDate(g); }
-function computeFollowAppoints(incidentIso){ if(!incidentIso) return null; const a={}; [1,3,6].forEach(m=>{ const d=addMonthsIso(incidentIso,m); a[m]=d?nextThaiWorkday(d):''; }); return a; }
+// ===== วันนัดติดตามผลเลือด (ใช้ชุดวันหยุด TH_HOLIDAYS + prevWorkday + บัตรนัด apptCardHtml เดิม) =====
+// รันวันนัดเดือน 1/3/6 ลงช่องที่แก้ไขได้ — คำนวณจากวันเกิดเหตุ เลี่ยงเสาร์-อาทิตย์+วันหยุดราชการ
 function runFollowAppoints(){
   const inc=form.incidentDate&&form.incidentDate.value; if(!inc){ popup('กรุณากรอก “วันที่เกิดเหตุ” ก่อน เพื่อคำนวณวันนัดติดตาม','warn'); return; }
-  const a=computeFollowAppoints(inc); if(!a){ popup('คำนวณวันนัดไม่สำเร็จ','warn'); return; }
-  [1,3,6].forEach(m=>{ const el=form['follow'+m+'Appoint']; if(el){ el.value=a[m]; try{markFilled(el);}catch(e){} } });
+  const base=new Date(inc+'T00:00:00'); if(isNaN(base)){ popup('วันที่เกิดเหตุไม่ถูกต้อง','warn'); return; }
+  const add=m=>{ const d=new Date(base); d.setMonth(d.getMonth()+m); return prevWorkday(toISOlocal(d)); };
+  [1,3,6].forEach(m=>{ const el=form['follow'+m+'Appoint']; if(el){ el.value=add(m); try{markFilled(el);}catch(e){} } });
   formDirty=true; toast('📅 รันวันนัดแล้ว — ตรวจสอบ/แก้ไขวันได้');
 }
-function appointSlipHtml(r){
-  const name=[r.staffName,r.staffName2].filter(x=>x&&String(x).trim()).join(' ').trim()||'______________________';
-  const rowFU=(m)=>{ const d=r['follow'+m+'Appoint']; const done=(r['follow'+m+'Done']==='1'||r['follow'+m+'Done']===true); return `<tr><td class="c">เดือนที่ ${m}</td><td>${d?thaiDate(d):'……… / ……… / ……………'}</td><td class="c">${done?'✔ เจาะแล้ว':'☐'}</td></tr>`; };
-  return `<div class="slip">
-    <div class="slip-head"><div class="slip-tt">ใบนัดตรวจติดตามผลเลือด</div><div class="slip-sub">หน่วยงานควบคุมการติดเชื้อ (IC) • โรงพยาบาลศรีสังวรสุโขทัย</div></div>
-    <div class="slip-row"><span>ชื่อ-สกุล</span><b>${esc(name)}</b></div>
-    <div class="slip-row"><span>HN</span><b>${esc(r.staffHn||'—')}</b><span style="margin-left:18px">หน่วยงาน</span><b>${esc(r.department||'—')}</b></div>
-    <div class="slip-row"><span>วันที่เกิดอุบัติเหตุสัมผัส</span><b>${r.incidentDate?thaiDate(r.incidentDate):'—'}</b></div>
-    <table class="slip-tbl"><thead><tr><th>นัดครั้งที่</th><th>วันนัดตรวจ</th><th>สถานะ</th></tr></thead><tbody>${rowFU(1)}${rowFU(3)}${rowFU(6)}</tbody></table>
-    <div class="slip-note">* กรุณามาตรวจตามวันนัด หากติดภารกิจให้เลื่อนภายในสัปดาห์เดียวกัน • วันนัดคำนวณเลี่ยงวันหยุดราชการแล้ว</div>
-    <div class="slip-sign"><div><div class="slip-line"></div>เจ้าหน้าที่ผู้นัด</div><div><div class="slip-line"></div>ผู้รับการตรวจ</div></div>
-  </div>`;
-}
+// พิมพ์บัตรนัด (A6) จากข้อมูลในฟอร์มปัจจุบัน — ใช้บัตรเดียวกับหน้ารายละเอียด (โลโก้ + CODE + 4 ครั้ง)
 function printAppointSlip(){
   const d=formDataObject();
-  if(!(d.follow1Appoint||d.follow3Appoint||d.follow6Appoint)){ popup('ยังไม่มีวันนัด — กด “รันวันนัดอัตโนมัติ” หรือกรอกวันนัดก่อน','warn'); return; }
-  reportRecord={...d}; openReportHtml(`<div class="a5-page">${appointSlipHtml(d)}</div>`, null, 'a5');
+  if(!d.incidentDate){ popup('กรุณากรอก “วันที่เกิดเหตุ” ก่อน เพื่อออกใบนัด','warn'); return; }
+  $('#pageStyle').textContent=APPT_PAGE_CSS; $('#printArea').innerHTML=`<div class="appt-page">${apptCardHtml(d)}</div>`; document.body.classList.add('printing'); setTimeout(()=>window.print(),60);
 }
 function buildDynamicFields() {
   $('#staffLabs').innerHTML = staffLabNames.map(([n,l]) => labItem(n,l)).join('');
@@ -736,7 +713,7 @@ function toISOlocal(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padSta
 function isThNonWork(d){ const w=d.getDay(); if(w===0||w===6)return true; return TH_HOLIDAYS.has(toISOlocal(d)); }   // เสาร์-อาทิตย์ หรือวันหยุดราชการ
 function prevWorkday(iso){ if(!iso)return iso; let d=new Date(iso+'T00:00:00'); if(isNaN(d))return iso; let g=0; while(isThNonWork(d)&&g<40){ d.setDate(d.getDate()-1); g++; } return toISOlocal(d); }
 // วันนัดติดตาม: ครั้งที่ 1 = วันเกิดเหตุ (Day 0, ไม่เลื่อน), +1/+3/+6 เดือน แล้วเลื่อนมาก่อนถ้าตรงวันหยุด
-function apptDates(r){ const base=r&&r.incidentDate?new Date(r.incidentDate+'T00:00:00'):null; const add=m=>{ if(!base||isNaN(base))return ''; const d=new Date(base); d.setMonth(d.getMonth()+m); return toISOlocal(d); }; return [add(0), prevWorkday(add(1)), prevWorkday(add(3)), prevWorkday(add(6))]; }
+function apptDates(r){ const base=r&&r.incidentDate?new Date(r.incidentDate+'T00:00:00'):null; const add=m=>{ if(!base||isNaN(base))return ''; const d=new Date(base); d.setMonth(d.getMonth()+m); return toISOlocal(d); }; return [add(0), (r&&r.follow1Appoint)||prevWorkday(add(1)), (r&&r.follow3Appoint)||prevWorkday(add(3)), (r&&r.follow6Appoint)||prevWorkday(add(6))]; }
 // บัตรนัดติดตามผลเลือด (พิมพ์แจกผู้สัมผัส)
 function apptCardHtml(r){
   const dts=apptDates(r);
