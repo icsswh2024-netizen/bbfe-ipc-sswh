@@ -1,4 +1,4 @@
-var IC_VERSION='2568-09-28.28';
+var IC_VERSION='2568-09-28.29';
 var IC_SHEET_ID='1MREAXB4CB5LMKc5LliTep45iUahomoYnid3JABh-bxM';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
 var ATTACH_COL='ไฟล์แนบ';   // คอลัมน์เก็บรายการลิงก์ไฟล์แนบ (JSON array)
@@ -300,7 +300,9 @@ function doGet(e){
       var cache = CacheService.getScriptCache(); var got = cache.getAll(keys); var b64=''; var missing=0;
       for (var cj=0; cj<total; cj++){ var kk='uc_'+p.uploadId+'_'+cj; if (got[kk]==null) missing++; else b64+=got[kk]; }
       if (missing>0){ out = {ok:false, error:'ชิ้นส่วนขาด '+missing+' ส่วน กรุณาลองใหม่'}; }
-      else { out = icSaveFile(getSS(), p.sheet || '01-บันชีรายชื่อ', {folder:p.folder, name:p.name, mime:p.mime, data:b64}); try{ cache.removeAll(keys); }catch(e){} }
+      else { var ssd = getSS(); out = icSaveFile(ssd, p.sheet || '01-บันชีรายชื่อ', {folder:p.folder, name:p.name, mime:p.mime, data:b64});
+        if (p.attachId){ try{ var ush=ssd.getSheetByName(UPLOADS_SHEET); if(!ush){ ush=ssd.insertSheet(UPLOADS_SHEET); ush.getRange(1,1,1,5).setValues([['attachId','url','name','mime','ts']]); } ush.appendRow([String(p.attachId), (out&&out.url)||'', String(p.name||''), String(p.mime||''), new Date()]); SpreadsheetApp.flush(); }catch(e){} }
+        try{ cache.removeAll(keys); }catch(e){} }
     }catch(err){ out = {ok:false, error:String(err)}; }
   } else if (p.action === 'tgTest'){
     try{
