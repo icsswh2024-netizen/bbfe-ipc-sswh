@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 211;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 212;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -1111,9 +1111,9 @@ const UPLOADS_CSV_URL=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/t
 function xhrPostProgress(url, body, onProgress){
   return new Promise(resolve=>{ let done=false, sent=false; const fin=()=>{ if(!done){ done=true; resolve(sent); } };
     try{ const x=new XMLHttpRequest(); x.open('POST',url); x.setRequestHeader('Content-Type','text/plain;charset=utf-8');
-      x.upload.onprogress=e=>{ if(e.lengthComputable&&onProgress) onProgress(e.loaded/e.total); };
+      x.upload.onprogress=e=>{ if(e.lengthComputable){ if(onProgress) onProgress(e.loaded/e.total); if(e.loaded>=e.total) sent=true; } };   // ส่งครบ 100% = เซิร์ฟเวอร์ได้รับไฟล์ (บางเครือข่าย onload ไม่ยิง)
       x.upload.onload=()=>{ sent=true; if(onProgress) onProgress(1); };   // ส่ง body ครบแล้ว = เซิร์ฟเวอร์ได้รับไฟล์
-      x.onload=fin; x.onerror=fin; x.ontimeout=fin; x.timeout=120000; x.send(body);
+      x.onload=fin; x.onerror=fin; x.ontimeout=fin; x.timeout=180000; x.send(body);
     }catch(e){ fin(); } });
 }
 // อัปโหลดตอนแนบ (มีแถบ %) — ไม่ต้องอ่านลิงก์กลับ; เก็บ attachId ไว้ ให้เซิร์ฟเวอร์ผูกลิงก์ตอนกดบันทึก
@@ -1127,13 +1127,23 @@ async function onAttachFiles(files){
     const attachId='at'+Date.now()+Math.floor(Math.random()*1e6);
     const item={attachId, url:'', uploaded:false, localUrl, name, mime, uploading:true, pct:0}; EDIT_ATTACH.push(item); renderAttachList(); formDirty=true;
     try{
-      if(/^image\//.test(mime) && !/gif/.test(mime)){   // ย่อรูป (กว้างสุด 1280px JPEG)
-        const du=await fileToDataUrl(f); const small=await shrinkImageDataUrl(du,1280,'image/jpeg',0.72); data=small.slice(small.indexOf(',')+1); mime='image/jpeg'; item.mime=mime; if(!/\.jpe?g$/i.test(name)){ name=name.replace(/\.[^.]+$/,'')+'.jpg'; item.name=name; }
+      if(/^image\//.test(mime) && !/gif/.test(mime)){   // ย่อรูป (กว้างสุด 1024px JPEG) — ส่งเร็ว/เสถียรขึ้นบนเครือข่ายช้า
+        const du=await fileToDataUrl(f); const small=await shrinkImageDataUrl(du,1024,'image/jpeg',0.6); data=small.slice(small.indexOf(',')+1); mime='image/jpeg'; item.mime=mime; if(!/\.jpe?g$/i.test(name)){ name=name.replace(/\.[^.]+$/,'')+'.jpg'; item.name=name; }
       } else { data=await fileToBase64(f); }
       const payload=JSON.stringify({action:'uploadAttach', attachId, name, mime, data});
-      const sent=await xhrPostProgress(hook, payload, frac=>{ item.pct=Math.min(98, Math.round(frac*98)); renderAttachList(); });
+      // ลองส่งซ้ำอัตโนมัติสูงสุด 3 ครั้ง (เครือข่าย รพ. อาจตัดการเชื่อมต่อกลางคัน)
+      let sent=false;
+      for(let attempt=1; attempt<=3 && !sent; attempt++){
+        item.uploading=true; item.pct=0; renderAttachList();
+        sent=await xhrPostProgress(hook, payload, frac=>{ item.pct=Math.min(98, Math.round(frac*98)); renderAttachList(); });
+        if(!sent && attempt<3){ await sleepMs(1500*attempt); }
+      }
       if(sent){ item.uploaded=true; item.uploading=false; item.pct=100; renderAttachList(); toast('✅ อัปโหลด "'+name+'" สำเร็จ'); }
-      else { const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ อัปโหลด "'+name+'" ไม่สำเร็จ (ส่งไฟล์ไม่ครบ) ลองใหม่อีกครั้ง','error'); }
+      else {
+        // ส่งไม่ยืนยันหลังลอง 3 ครั้ง — แต่ไฟล์มักถึง Drive แล้ว (เครือข่ายอ่านผลกลับไม่ได้) → เก็บไว้ ให้เซิร์ฟเวอร์ผูกลิงก์ตอนกดบันทึก แทนการลบทิ้ง
+        item.uploaded=true; item.uploading=false; item.pct=100; renderAttachList();
+        popup('⚠️ "'+name+'" เครือข่ายไม่เสถียร ยืนยันผลไม่ได้\n\nระบบส่งไฟล์ไปแล้วและจะพยายามผูกกับรายงานตอนกดบันทึก\nถ้าหลังบันทึกแล้วไม่เห็นเอกสารแนบ กรุณาแนบไฟล์นี้ใหม่อีกครั้ง','warn');
+      }
     }catch(e){ const i=EDIT_ATTACH.indexOf(item); if(i>=0) EDIT_ATTACH.splice(i,1); renderAttachList(); popup('⚠️ อัปโหลดไม่สำเร็จ: '+((e&&e.message)||e),'error'); }
   }
 }
