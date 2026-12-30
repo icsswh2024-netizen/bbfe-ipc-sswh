@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 216;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 217;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -428,11 +428,12 @@ function runFollowAppoints(){
   [1,3,6].forEach(m=>{ const el=form['follow'+m+'Appoint']; if(el){ el.value=add(m); try{markFilled(el);}catch(e){} } });
   formDirty=true; toast('📅 รันวันนัดแล้ว — ตรวจสอบ/แก้ไขวันได้');
 }
-// พิมพ์บัตรนัด (A6) จากข้อมูลในฟอร์มปัจจุบัน — ใช้บัตรเดียวกับหน้ารายละเอียด (โลโก้ + CODE + 4 ครั้ง)
+// เปิดพรีวิวบัตรนัด (A5 แนวนอน) พร้อมปุ่มพิมพ์ + บันทึก PDF — ทำงานบนมือถือได้
 function printAppointSlip(){
   const d=formDataObject();
   if(!d.incidentDate){ popup('กรุณากรอก “วันที่เกิดเหตุ” ก่อน เพื่อออกใบนัด','warn'); return; }
-  $('#pageStyle').textContent=APPT_PAGE_CSS; $('#printArea').innerHTML=`<div class="appt-page">${apptCardHtml(d)}</div>`; document.body.classList.add('printing'); setTimeout(()=>window.print(),60);
+  reportRecord={...d};
+  openReportHtml(`<div class="a5-page land appt-a5">${apptCardHtml(d)}</div>`, null, 'a5');
 }
 function buildDynamicFields() {
   $('#staffLabs').innerHTML = staffLabNames.map(([n,l]) => labItem(n,l)).join('');
@@ -721,14 +722,13 @@ function apptCardHtml(r){
   const boxes=code?[...code].map(ch=>`<span class="ac-box">${esc(ch)}</span>`).join(''):'<span class="ac-box">&nbsp;</span>'.repeat(8);
   const chk='<span class="ac-ck ac-on">☑</span>', box='<span class="ac-ck">☐</span>';
   const rows=[
-    {no:1,tests:`${chk} CBC , LFT , Cr , SGOT / SGPT`,moth:''},
-    {no:2,tests:`${chk} Anti HIV &nbsp; ${box} HCV VL`,moth:'Month 1'},
-    {no:3,tests:`${chk} Anti HIV`,moth:'Month 3'},
-    {no:4,tests:`${chk} Anti HIV &nbsp; ${box} HBsAg &nbsp; ${box} Anti-HCV`,moth:'Month 6'},
+    {no:1,tests:`${chk} Anti HIV &nbsp; ${box} HCV VL`,moth:'Month 1',di:1},
+    {no:2,tests:`${chk} Anti HIV`,moth:'Month 3',di:2},
+    {no:3,tests:`${chk} Anti HIV &nbsp; ${box} HBsAg &nbsp; ${box} Anti-HCV`,moth:'Month 6',di:3},
   ];
   return `<div class="appt-card">
     <div class="ac-head"><img class="ac-logo" src="assets/logo-sswh.png" alt=""><div class="ac-ht"><div class="ac-title">บัตรนัดติดตามผลเลือด</div><div class="ac-code">CODE ${boxes}</div></div></div>
-    <table class="ac-tbl"><tbody>${rows.map((row,i)=>`<tr><td class="ac-tests">${row.tests}${row.moth?` <span class="ac-moth">(${row.moth})</span>`:''}</td><td class="ac-when"><b>ครั้งที่ ${row.no}</b> <span class="ac-date">${thaiLongDate(dts[i])}</span></td></tr>`).join('')}</tbody></table>
+    <table class="ac-tbl"><tbody>${rows.map(row=>`<tr><td class="ac-tests">${row.tests}${row.moth?` <span class="ac-moth">(${row.moth})</span>`:''}</td><td class="ac-when"><b>ครั้งที่ ${row.no}</b> <span class="ac-date">${thaiLongDate(dts[row.di])}</span></td></tr>`).join('')}</tbody></table>
     <div class="ac-foot">กลุ่มงานการพยาบาลด้านการควบคุมและป้องกันการติดเชื้อ โทร 1324</div>
   </div>`;
 }
