@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 209;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 210;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -971,7 +971,7 @@ function markFilled(el){ if(!el||!el.classList)return; const tag=el.tagName; if(
 function refreshFilledState(){ try{ form.querySelectorAll('input,select,textarea').forEach(markFilled); }catch(e){} }
 form.addEventListener('input', e=>markFilled(e.target));
 form.addEventListener('change', e=>markFilled(e.target));
-function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_PAGES; $$('.form-page').forEach((p,i)=>p.classList.toggle('active',pages.includes(i))); ['#steps','#prevBtn','#nextBtn'].forEach(s=>$(s).classList.add('hidden')); $('#saveBtn').classList.remove('hidden'); $('#viewPrevDoc').classList.toggle('hidden',mode!=='icn'); const eyebrow={admin:'ส่วนแอดมิน • ทุกส่วน (1-5)',icn:'ICN / เวรตรวจการ • ส่วนที่ 4'}[mode]||'FORM IC 1 • เจ้าหน้าที่ • ขั้นตอน 1-3'; const label={admin:'แก้ไข/จัดการข้อมูลได้ทุกส่วน (แอดมิน)',icn:'การรักษาเพื่อป้องกัน (ICN / เวรตรวจการ)'}[mode]||'กรอกข้อมูลให้ครบแล้วกดบันทึก (เจ้าหน้าที่)'; $('#formEyebrow').textContent=eyebrow; $('#stepLabel').textContent=label; $('#attachBlock')?.classList.toggle('hidden', !(mode==='admin'||mode==='icn')); $('#aiBlock')?.classList.toggle('hidden', mode!=='admin'); window.scrollTo({top:0}); }
+function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_PAGES; $$('.form-page').forEach((p,i)=>p.classList.toggle('active',pages.includes(i))); ['#steps','#prevBtn','#nextBtn'].forEach(s=>$(s).classList.add('hidden')); $('#saveBtn').classList.remove('hidden'); $('#viewPrevDoc').classList.toggle('hidden',mode!=='icn'); const eyebrow={admin:'ส่วนแอดมิน • ทุกส่วน (1-5)',icn:'ICN / เวรตรวจการ • ส่วนที่ 4'}[mode]||'FORM IC 1 • เจ้าหน้าที่ • ขั้นตอน 1-3'; const label={admin:'แก้ไข/จัดการข้อมูลได้ทุกส่วน (แอดมิน)',icn:'การรักษาเพื่อป้องกัน (ICN / เวรตรวจการ)'}[mode]||'กรอกข้อมูลให้ครบแล้วกดบันทึก (เจ้าหน้าที่)'; $('#formEyebrow').textContent=eyebrow; $('#stepLabel').textContent=label; $('#attachBlock')?.classList.toggle('hidden', !(mode==='admin'||mode==='icn')); $('#aiBlock')?.classList.toggle('hidden', mode!=='admin'); $('#summaryBlock')?.classList.toggle('hidden', mode!=='admin'); window.scrollTo({top:0}); }
 function resetForm(){ form.reset(); form.id.value='';$('#formTitle').textContent='บันทึกเหตุการณ์ใหม่'; $('#saveState').textContent='ยังไม่บันทึก'; applyMode('staff'); renderSourcePatients([]); updateAllOther(); updateSoundex(); refreshFilledState(); setEditAttach(null); formDirty=false; }
 let MULTI_FIELDS = new Set(['exposureType', 'bodySite']); // fields whose value is an array (checkbox groups)
 function formDataObject(){ const fd=new FormData(form), out={}; for(const [k,v] of fd){ if(MULTI_FIELDS.has(k)){ (out[k]??=[]).push(v); } else out[k]=v.trim?.()??v; } MULTI_FIELDS.forEach(k=>{ if(!out[k]) out[k]=[]; }); out.sourcePatients=collectSourcePatients(); const p0=out.sourcePatients[0]||{}; out.sourceName=p0.name||''; out.sourceHn=p0.hn||''; out.sourceHiv=p0.hiv||''; out.sourceHbsAg=p0.hbsAg||''; out.sourceHcv=p0.hcv||''; out.sourceRisk=p0.risk||''; out.sourceRiskDetail=p0.riskDetail||'';
@@ -1801,6 +1801,77 @@ async function onAiFile(file){
   }catch(e){ setS('<div class="ai-err">❌ ผิดพลาด: '+((e&&e.message)||e)+'</div>'); }
   AI_BUSY=false;
 }
+// ===== สรุปรายงานแพทย์ (คัดลอกไป LINE) =====
+function sumDate(v){ if(!v) return ''; try{ const d=new Date(v+'T00:00:00'); const m=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']; return d.getDate()+' '+m[d.getMonth()]+' '+(d.getFullYear()+543); }catch(e){ return String(v); } }
+function labVal(v){ v=String(v==null?'':v).trim(); if(!v) return ''; if(v==='บวก'||/^pos/i.test(v)) return 'Positive'; if(v==='ลบ'||/^neg/i.test(v)) return 'Negative'; if(v==='ไม่ตรวจ'||v==='ยังไม่ได้ตรวจ') return 'ยังไม่ได้ตรวจ'; return v; }
+function summaryReportText(r){
+  const L=[]; const line=(s)=>L.push(s);
+  const bullet=(label,val)=>{ const v=(val==null?'':String(val)).trim(); if(v) line('• '+label+' : '+v); };
+  const labLine=(label,val)=>{ const v=labVal(val); if(v) line('• '+label+' : '+v); };
+  const fullName=[r.staffName,r.staffName2].filter(x=>x&&String(x).trim()).join(' ').trim();
+  const exposure=Array.isArray(r.exposureType)?r.exposureType.filter(Boolean).join(', '):(r.exposureType||'');
+  const site=Array.isArray(r.bodySite)?r.bodySite.filter(Boolean).join(', '):(r.bodySite||'');
+  line('🩺 รายงานอุบัติเหตุเจ้าหน้าที่สัมผัสเลือด/สารคัดหลั่ง');
+  line('รพ.ศรีสังวรสุโขทัย');
+  line('');
+  line('1️⃣ ข้อมูลบุคลากรผู้สัมผัส');
+  bullet('ชื่อ-สกุล', fullName);
+  if(r.staffHn) bullet('HN', r.staffHn);
+  { const g=String(r.gender||'').trim(), a=String(r.age||'').trim(); const s=[g, a?('อายุ '+a+' ปี'):''].filter(Boolean).join(' '); if(s) line('• เพศ/อายุ : '+s); }
+  bullet('ตำแหน่ง', r.staffType?posLabel(r.staffType):'');
+  bullet('หน่วยงาน', r.department);
+  bullet('กลุ่มงาน', r.workGroup);
+  { const y=Number(r.workYears||0), mo=Number(r.workMonths||0); if(y||mo) line('• อายุงาน : '+(y?y+' ปี ':'')+(mo?mo+' เดือน':'').trim()); }
+  { const dt=sumDate(r.incidentDate), tm=String(r.incidentTime||'').trim(); const s=[dt, tm?('เวลา '+tm+' น.'):''].filter(Boolean).join(' '); if(s) line('• วัน/เวลาเกิดเหตุ : '+s); }
+  bullet('สถานที่', r.location);
+  { const s=[exposure, site].filter(Boolean).join(' · '); if(s) line('• ลักษณะการสัมผัส : '+s); }
+  bullet('เหตุการณ์', r.incidentDescription);
+  bullet('การปฐมพยาบาล', r.firstAid);
+  if(labVal(r.staffHiv)||labVal(r.staffHbsAg)||labVal(r.staffAntiHbs)||labVal(r.staffHcv)){
+    line(''); line('🔬 ผล LAB บุคลากร (Day 0)');
+    labLine('Anti-HIV', r.staffHiv); labLine('HBsAg', r.staffHbsAg); labLine('Anti-HBs', r.staffAntiHbs); labLine('Anti-HCV', r.staffHcv);
+  }
+  const pl=(r.sourcePatients&&r.sourcePatients.length)?r.sourcePatients:[{name:r.sourceName,hn:r.sourceHn,hiv:r.sourceHiv,hbsAg:r.sourceHbsAg,hcv:r.sourceHcv,risk:r.sourceRisk,riskDetail:r.sourceRiskDetail}];
+  const plReal=pl.filter(p=>p&&(p.name||p.hn||p.hiv||p.hbsAg||p.hcv||p.risk));
+  if(plReal.length){
+    line(''); line('😷 2️⃣ ข้อมูลผู้ป่วยต้นเหตุ');
+    plReal.forEach((p,i)=>{
+      const id=[p.name,p.hn].filter(Boolean).join(' / '); if(plReal.length>1) line('— คนที่ '+(i+1)+(id?(' : '+id):'')); else if(id) line('• ชื่อ/HN : '+id);
+      const risk=[p.risk,p.riskDetail].filter(x=>x&&String(x).trim()).join(' — '); if(risk) line('• พฤติกรรมเสี่ยง : '+risk);
+      const labs=[['Anti-HIV',p.hiv],['HBsAg',p.hbsAg],['Anti-HCV',p.hcv]].map(([k,v])=>{ const vv=labVal(v); return vv?(k+' '+vv):''; }).filter(Boolean).join(' · ');
+      if(labs) line('🔬 ผล LAB : '+labs);
+    });
+  }
+  if(r.pepRegimen||r.pepStart||r.pepOutcome||r.otherTreatment||r.noTreatmentReason){
+    line(''); line('💊 3️⃣ การรักษา / PEP');
+    if(r.pepRegimen==='ไม่ได้รับยา') line('• ไม่ได้รับยาป้องกัน (PEP)'); else bullet('สูตรยา', r.pepRegimen);
+    bullet('ขนาดยา/สูตรอื่น', r.pepDose);
+    { const s=[sumDate(r.pepStart), r.pepHours?('('+r.pepHours+' ชม.หลังเกิดเหตุ)'):''].filter(Boolean).join(' '); if(s) line('• เริ่มยา : '+s); }
+    bullet('สิ้นสุดยา', sumDate(r.pepEnd)); bullet('ผลการรับประทาน', r.pepOutcome); bullet('ผลข้างเคียง/หยุดยา', r.pepNote);
+    bullet('การรักษาอื่น', r.otherTreatment); bullet('เหตุผลที่ไม่ได้รับยา', r.noTreatmentReason);
+  }
+  const f1=(sumDate(r.follow1Date)||labVal(r.follow1HIV)||labVal(r.follow1HCV)), f3=(sumDate(r.follow3Date)||labVal(r.follow3HIV)), f6=(sumDate(r.follow6Date)||labVal(r.follow6HIV)||labVal(r.follow6HbsAg)||labVal(r.follow6HCV));
+  if(f1||f3||f6){
+    line(''); line('📅 4️⃣ การติดตามผลเลือด');
+    if(f1){ const labs=[labVal(r.follow1HIV)?'HIV '+labVal(r.follow1HIV):'',labVal(r.follow1HCV)?'HCV '+labVal(r.follow1HCV):''].filter(Boolean).join(' · '); line('• เดือนที่ 1 '+(sumDate(r.follow1Date)?('('+sumDate(r.follow1Date)+')'):'')+(labs?' : '+labs:'')); }
+    if(f3){ const labs=labVal(r.follow3HIV)?'HIV '+labVal(r.follow3HIV):''; line('• เดือนที่ 3 '+(sumDate(r.follow3Date)?('('+sumDate(r.follow3Date)+')'):'')+(labs?' : '+labs:'')); }
+    if(f6){ const labs=[labVal(r.follow6HIV)?'HIV '+labVal(r.follow6HIV):'',labVal(r.follow6HbsAg)?'HBsAg '+labVal(r.follow6HbsAg):'',labVal(r.follow6HCV)?'HCV '+labVal(r.follow6HCV):''].filter(Boolean).join(' · '); line('• เดือนที่ 6 '+(sumDate(r.follow6Date)?('('+sumDate(r.follow6Date)+')'):'')+(labs?' : '+labs:'')); }
+  }
+  if(r.notes||r.doctorName){ line(''); if(String(r.notes||'').trim()) line('📝 หมายเหตุ : '+String(r.notes).trim()); if(String(r.doctorName||'').trim()) line('👨‍⚕️ แพทย์ผู้ดูแล : '+String(r.doctorName).trim()); }
+  return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+$('#summaryBtn')?.addEventListener('click', ()=>{
+  const r=formDataObject(); const txt=summaryReportText(r);
+  const ta=$('#summaryText'); if(ta) ta.value=txt;
+  const msg=$('#summaryCopyMsg'); if(msg) msg.textContent='';
+  $('#summaryDlg')?.showModal();
+});
+$('#summaryClose')?.addEventListener('click', ()=>$('#summaryDlg')?.close());
+$('#summaryCopy')?.addEventListener('click', async()=>{
+  const ta=$('#summaryText'); if(!ta) return; const msg=$('#summaryCopyMsg');
+  try{ await navigator.clipboard.writeText(ta.value); if(msg){ msg.textContent='✅ คัดลอกแล้ว — วางในไลน์ได้เลย'; msg.style.color='#1f9d55'; } toast('✅ คัดลอกข้อความสรุปแล้ว'); }
+  catch(e){ try{ ta.removeAttribute('readonly'); ta.focus(); ta.select(); document.execCommand('copy'); ta.setAttribute('readonly','true'); if(msg){ msg.textContent='✅ คัดลอกแล้ว'; msg.style.color='#1f9d55'; } }catch(e2){ if(msg){ msg.textContent='⚠️ คัดลอกไม่สำเร็จ กดค้างที่ข้อความเพื่อคัดลอกเอง'; msg.style.color='#c0392b'; } } }
+});
 form.addEventListener('change', e=>{ if(e.target.name==='consentBloodTest' && e.target.checked && e.target.value==='ใช่'){ openVctFromEditor(); } });
 $('#deleteRecord').onclick=async()=>{if(!await confirmDialog('ยืนยันการลบรายการนี้? ข้อมูลที่ลบไม่สามารถกู้คืนได้',{kind:'error',yes:'ลบรายการ',no:'ยกเลิก'}))return;persist(records().filter(r=>r.id!==selectedId));$('#detailDialog').close();renderDashboard();toast('ลบรายการแล้ว')};
 function printSelectedRecord(){ const r=allRecords().find(x=>x.id===selectedId); if(!r)return; $('#pageStyle').textContent=printPageCss(hasVct(r)?'mix':'a4'); $('#printArea').innerHTML=fullDocHtml(pdpaView(r)); $('#detailDialog').close(); document.body.classList.add('printing'); setTimeout(()=>window.print(),60); }

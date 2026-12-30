@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=209">
+  <link rel="stylesheet" href="styles.css?v=210">
   <style id="pageStyle"></style>
 </head>
 <body>
@@ -167,9 +167,20 @@
           <label class="btn primary ai-add">📷 เลือกภาพ/เอกสารให้ AI อ่าน<input type="file" id="aiInput" accept="image/*,.heic,.heif,application/pdf" hidden></label>
           <div id="aiStatus" class="ai-status"></div>
         </div>
+        <div class="subsection summary-block hidden" id="summaryBlock">
+          <h3>📋 สรุปสำหรับรายงานแพทย์ / คัดลอกไป LINE</h3>
+          <p class="ai-hint">สร้างข้อความสรุปจากข้อมูลในฟอร์มนี้ เพื่อคัดลอกไปวางในไลน์รายงานแพทย์ (Treatment / F/U / สรุปเคส) ได้ทันที</p>
+          <button type="button" class="btn primary" id="summaryBtn">📋 สร้างสรุป & คัดลอก</button>
+        </div>
         <div class="form-actions"><button type="button" class="btn ghost dark demo-btn hidden" id="fillDemo" title="กรอกข้อมูลตัวอย่างเฉพาะส่วนของโหมดนี้ (เฉพาะแอดมิน)">🧪 ใส่ข้อมูลตัวอย่าง</button><button type="button" class="btn ghost dark hidden" id="viewPrevDoc">📄 ดูเอกสารส่วนก่อนหน้า</button><button type="button" class="btn ghost dark" id="prevBtn">ย้อนกลับ</button><span id="stepLabel">ขั้นตอน 1 จาก 5</span><button type="button" class="btn primary" id="nextBtn">ถัดไป</button><button type="submit" class="btn primary hidden" id="saveBtn">บันทึกข้อมูล</button></div>
       </form>
     </section>
+
+    <dialog id="summaryDlg" class="summary-dlg">
+      <div class="summary-head"><h3>📋 สรุปรายงานแพทย์</h3><button type="button" class="btn ghost dark" id="summaryClose">ปิด</button></div>
+      <textarea id="summaryText" readonly rows="18"></textarea>
+      <div class="summary-foot"><button type="button" class="btn primary" id="summaryCopy">📋 คัดลอกข้อความ</button><span id="summaryCopyMsg"></span></div>
+    </dialog>
 
     <dialog id="vct" class="vct-dialog">
       <div class="vct-head"><button class="back" id="vctBack" aria-label="ปิด"><span class="back-ico">←</span><span class="back-txt">ปิด</span></button><div><span class="eyebrow">เอกสารแนบ</span><h1>VCT / คัดกรอง Z114</h1></div><div class="vct-head-actions"><button type="button" class="btn ghost dark" id="vctPreview1">📄 ดูแบบบันทึก VCT</button><button type="button" class="btn ghost dark" id="vctPreview2">📄 แบบบันทึกยินยอมตรวจเลือด</button></div></div>
@@ -227,6 +238,6 @@
   </nav>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script src="app.js?v=209"></script>
+  <script src="app.js?v=210"></script>
 </body>
 </html>
