@@ -645,3 +645,7 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .fu-done{display:flex;flex-direction:row;align-items:center;gap:8px;justify-content:flex-start}
 .fu-done input{width:20px;height:20px;flex:none;accent-color:#1f9d55}
 .fu-done span{font-weight:600;color:var(--ink)}
+
+/* บัตรนัดในพรีวิว A5 แนวนอน (เปิดจากปุ่มพิมพ์ใบนัด) */
+.appt-a5{display:flex;align-items:center;justify-content:center}
+.appt-a5 .appt-card{width:100%;max-width:720px}
