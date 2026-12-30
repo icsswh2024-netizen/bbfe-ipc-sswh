@@ -628,7 +628,7 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .ref-card b{font-weight:700}
 .ref-card:hover{transform:translateY(-2px);border-color:#e0a93a;box-shadow:0 12px 26px rgba(214,138,20,.26)}
 .ref-ic{font-size:20px;flex:none}
-@media(max-width:780px){.ref-grid{grid-template-columns:1fr}}
+@media(max-width:780px){.ref-grid{grid-template-columns:repeat(3,1fr);gap:8px}.ref-card{flex-direction:column;gap:5px;padding:12px 8px;font-size:12px;border-radius:12px;line-height:1.25}.ref-ic{font-size:22px}}
 
 /* ===== ไดอะล็อกเอกสารอ้างอิง ===== */
 .ref-dlg{border:none;border-radius:16px;padding:0;width:min(960px,96vw);box-shadow:0 24px 80px rgba(0,0,0,.35)}
