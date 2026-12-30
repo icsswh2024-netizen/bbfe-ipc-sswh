@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 212;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 213;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -1116,6 +1116,24 @@ function xhrPostProgress(url, body, onProgress){
       x.onload=fin; x.onerror=fin; x.ontimeout=fin; x.timeout=180000; x.send(body);
     }catch(e){ fin(); } });
 }
+// ส่ง JSON หนึ่งก้อน ลองซ้ำสูงสุด 3 ครั้ง — คืน true ถ้าส่ง body ครบ
+async function postJsonSent(url, obj){ const body=JSON.stringify(obj); for(let a=1;a<=3;a++){ const ok=await xhrPostProgress(url, body, null); if(ok) return true; await sleepMs(700*a); } return false; }
+// อัปโหลดแบบแบ่งชิ้น (chunked) — แต่ละชิ้นเล็ก ผ่านเครือข่ายที่สะดุดง่ายได้ดีกว่าส่งก้อนใหญ่ครั้งเดียว
+// เซิร์ฟเวอร์ประกอบชิ้นแล้วบันทึกไฟล์ + ผูก attachId ลงชีตไฟล์อัปโหลด (uploadDone)
+async function uploadAttachChunked(url, info, onProgress){
+  const data=info.data||''; const CH=60000; const total=Math.max(1,Math.ceil(data.length/CH));
+  const uploadId='u'+Date.now()+Math.floor(Math.random()*1e6);
+  for(let i=0;i<total;i++){
+    const chunk=data.slice(i*CH,(i+1)*CH);
+    const ok=await postJsonSent(url,{action:'uploadChunk',uploadId,idx:i,chunk});
+    if(!ok) return false;
+    if(onProgress) onProgress((i+1)/(total+1));
+  }
+  await sleepMs(800);   // ให้เซิร์ฟเวอร์เก็บชิ้นสุดท้ายลง cache ให้ครบก่อนสั่งประกอบ
+  const done=await postJsonSent(url,{action:'uploadDone',uploadId,total,name:info.name,mime:info.mime,attachId:info.attachId});
+  if(onProgress) onProgress(1);
+  return done;
+}
 // อัปโหลดตอนแนบ (มีแถบ %) — ไม่ต้องอ่านลิงก์กลับ; เก็บ attachId ไว้ ให้เซิร์ฟเวอร์ผูกลิงก์ตอนกดบันทึก
 async function onAttachFiles(files){
   const hook=getSheetHook();
@@ -1130,14 +1148,9 @@ async function onAttachFiles(files){
       if(/^image\//.test(mime) && !/gif/.test(mime)){   // ย่อรูป (กว้างสุด 1024px JPEG) — ส่งเร็ว/เสถียรขึ้นบนเครือข่ายช้า
         const du=await fileToDataUrl(f); const small=await shrinkImageDataUrl(du,1024,'image/jpeg',0.6); data=small.slice(small.indexOf(',')+1); mime='image/jpeg'; item.mime=mime; if(!/\.jpe?g$/i.test(name)){ name=name.replace(/\.[^.]+$/,'')+'.jpg'; item.name=name; }
       } else { data=await fileToBase64(f); }
-      const payload=JSON.stringify({action:'uploadAttach', attachId, name, mime, data});
-      // ลองส่งซ้ำอัตโนมัติสูงสุด 3 ครั้ง (เครือข่าย รพ. อาจตัดการเชื่อมต่อกลางคัน)
-      let sent=false;
-      for(let attempt=1; attempt<=3 && !sent; attempt++){
-        item.uploading=true; item.pct=0; renderAttachList();
-        sent=await xhrPostProgress(hook, payload, frac=>{ item.pct=Math.min(98, Math.round(frac*98)); renderAttachList(); });
-        if(!sent && attempt<3){ await sleepMs(1500*attempt); }
-      }
+      // อัปโหลดแบบแบ่งชิ้น (ทนเครือข่ายสะดุด) — แต่ละชิ้นเล็ก + ลองซ้ำเองในตัว
+      item.uploading=true; item.pct=0; renderAttachList();
+      const sent=await uploadAttachChunked(hook, {attachId, name, mime, data}, frac=>{ item.pct=Math.min(98, Math.round(frac*98)); renderAttachList(); });
       if(sent){ item.uploaded=true; item.uploading=false; item.pct=100; renderAttachList(); toast('✅ อัปโหลด "'+name+'" สำเร็จ'); }
       else {
         // ส่งไม่ยืนยันหลังลอง 3 ครั้ง — แต่ไฟล์มักถึง Drive แล้ว (เครือข่ายอ่านผลกลับไม่ได้) → เก็บไว้ ให้เซิร์ฟเวอร์ผูกลิงก์ตอนกดบันทึก แทนการลบทิ้ง
@@ -2154,7 +2167,7 @@ async function updateRecordInSheet(r){
   // POST อย่างเดียว — ไม่ใช้ JSONP GET (ดูเหตุผลใน appendRecordToSheet: กันเขียน/แจ้งเตือนซ้ำ)
   try{ await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:'updateRow', sheet:REGISTRY_SHEET}, payloadObj))}); return {unverified:true}; }
   catch(e){ return {unverified:true}; } }
-const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.28';
+const APPS_SCRIPT_CODE=`var IC_VERSION='2568-09-28.29';
 var IC_SHEET_ID='${SHEET_ID}';   // เปิดชีตด้วย ID ตรง (ใช้ได้ทั้งสคริปต์แบบผูกชีตและสแตนด์อโลน)
 var IC_ATTACH_FOLDER_ID='1d_xRJzP_HGldiCpTHqMWF_ErFO2ZsTuk';   // โฟลเดอร์ Drive สำหรับเก็บไฟล์แนบ (ปักหมุดด้วย ID)
 var ATTACH_COL='ไฟล์แนบ';   // คอลัมน์เก็บรายการลิงก์ไฟล์แนบ (JSON array)
@@ -2456,7 +2469,9 @@ function doGet(e){
       var cache = CacheService.getScriptCache(); var got = cache.getAll(keys); var b64=''; var missing=0;
       for (var cj=0; cj<total; cj++){ var kk='uc_'+p.uploadId+'_'+cj; if (got[kk]==null) missing++; else b64+=got[kk]; }
       if (missing>0){ out = {ok:false, error:'ชิ้นส่วนขาด '+missing+' ส่วน กรุณาลองใหม่'}; }
-      else { out = icSaveFile(getSS(), p.sheet || '01-บันชีรายชื่อ', {folder:p.folder, name:p.name, mime:p.mime, data:b64}); try{ cache.removeAll(keys); }catch(e){} }
+      else { var ssd = getSS(); out = icSaveFile(ssd, p.sheet || '01-บันชีรายชื่อ', {folder:p.folder, name:p.name, mime:p.mime, data:b64});
+        if (p.attachId){ try{ var ush=ssd.getSheetByName(UPLOADS_SHEET); if(!ush){ ush=ssd.insertSheet(UPLOADS_SHEET); ush.getRange(1,1,1,5).setValues([['attachId','url','name','mime','ts']]); } ush.appendRow([String(p.attachId), (out&&out.url)||'', String(p.name||''), String(p.mime||''), new Date()]); SpreadsheetApp.flush(); }catch(e){} }
+        try{ cache.removeAll(keys); }catch(e){} }
     }catch(err){ out = {ok:false, error:String(err)}; }
   } else if (p.action === 'tgTest'){
     try{
