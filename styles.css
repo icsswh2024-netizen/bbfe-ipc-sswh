@@ -657,3 +657,23 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .fu-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1.5px solid #e4c998;border-radius:999px;background:#fff;cursor:pointer;font-size:13.5px;user-select:none;transition:.15s}
 .fu-chip input{width:16px;height:16px;accent-color:#e07a00;margin:0}
 .fu-chip:has(input:checked){background:linear-gradient(135deg,#ffcf6a,#ff9e2e);border-color:#e07a00;color:#5c3a00;font-weight:600}
+.fu-issuer{display:flex;flex-direction:column;gap:4px;font-weight:600;color:var(--ink);font-size:13px;min-width:220px}
+.fu-issuer input{font-weight:400}
+/* ส่วนหัว/ท้ายบัตรนัดแบบโรงพยาบาล */
+.ac-top{display:flex;align-items:center;gap:12px;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:6px}
+.ac-top .ac-logo{width:52px;height:52px;object-fit:contain;flex:none}
+.ac-org-name{font-size:18px;font-weight:800;line-height:1.15}
+.ac-org-unit{font-size:12.5px;color:#222;margin-top:2px}
+.appt-card .ac-title{text-align:center;font-size:16px;font-weight:800;margin:2px 0 6px}
+.ac-pt{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin:4px 0}
+.ac-advice{margin-top:10px;border:1.3px solid #000;border-radius:8px;padding:8px 10px}
+.ac-advice-h{font-weight:800;font-size:13.5px;margin-bottom:4px}
+.ac-check{margin:0;padding-left:0;list-style:none}
+.ac-check li{position:relative;padding-left:22px;font-size:12.8px;line-height:1.5;margin-bottom:1px}
+.ac-check li::before{content:"☑";position:absolute;left:0;top:0;font-size:13px}
+.ac-sign{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:14px}
+.ac-sign-box{text-align:center;min-width:200px}
+.ac-sign-line{border-bottom:1.3px dotted #000;height:28px}
+.ac-sign-cap{font-size:12.5px;margin-top:3px}
+.ac-print{font-size:11.5px;color:#444;white-space:nowrap}
+.appt-card .ac-foot{margin-top:10px;border-top:1.3px solid #000;padding-top:5px;font-size:11.5px;text-align:center;color:#111}
