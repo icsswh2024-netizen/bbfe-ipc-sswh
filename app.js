@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 217;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 218;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -428,12 +428,15 @@ function runFollowAppoints(){
   [1,3,6].forEach(m=>{ const el=form['follow'+m+'Appoint']; if(el){ el.value=add(m); try{markFilled(el);}catch(e){} } });
   formDirty=true; toast('📅 รันวันนัดแล้ว — ตรวจสอบ/แก้ไขวันได้');
 }
-// เปิดพรีวิวบัตรนัด (A5 แนวนอน) พร้อมปุ่มพิมพ์ + บันทึก PDF — ทำงานบนมือถือได้
+// รายการตรวจที่เลือกนัดได้ + ค่าตั้งต้นต่อครั้งนัด (ปรับได้ตามผู้รับบริการ)
+const FU_LAB_MENU=['Anti HIV','Anti HCV','HCV VL','HBsAg','Anti HBs','CBC','LFT (SGOT/SGPT)','Cr'];
+const FU_LAB_DEFAULT={1:['Anti HIV','HCV VL'],3:['Anti HIV'],6:['Anti HIV','HBsAg','Anti HCV']};
+// เปิดพรีวิวบัตรนัด (A5 แนวตั้ง) พร้อมปุ่มพิมพ์ + บันทึก PDF — ทำงานบนมือถือได้
 function printAppointSlip(){
   const d=formDataObject();
   if(!d.incidentDate){ popup('กรุณากรอก “วันที่เกิดเหตุ” ก่อน เพื่อออกใบนัด','warn'); return; }
   reportRecord={...d};
-  openReportHtml(`<div class="a5-page land appt-a5">${apptCardHtml(d)}</div>`, null, 'a5');
+  openReportHtml(`<div class="a5-page appt-a5">${apptCardHtml(d)}</div>`, null, 'a5');
 }
 function buildDynamicFields() {
   $('#staffLabs').innerHTML = staffLabNames.map(([n,l]) => labItem(n,l)).join('');
@@ -441,9 +444,10 @@ function buildDynamicFields() {
   $('#baselineLabs').innerHTML = baselineNames.map(([n,l]) => `<label>${esc(labLabel(n,l))}<input name="${n}"></label>`).join('');
   const groups = [{m:'1',labs:[['HIV','Anti HIV'],['HCV','Anti HCV']]},{m:'3',labs:[['HIV','Anti HIV']]},{m:'6',labs:[['HIV','Anti HIV'],['HbsAg','HBsAg'],['HCV','Anti HCV']]}];
   $('#followups').innerHTML =
-    `<div class="fu-tools"><button type="button" class="btn ghost dark" id="runAppointBtn">📅 รันวันนัดอัตโนมัติ</button><button type="button" class="btn ghost dark" id="printAppointBtn">🖨 พิมพ์ใบนัด</button><small class="fu-note">คำนวณจากวันเกิดเหตุ +1/3/6 เดือน เลี่ยงเสาร์-อาทิตย์และวันหยุดราชการ — แก้วันได้เอง และติ๊ก “เจาะแล้ว” เมื่อตรวจจริง</small></div>`
+    `<div class="fu-tools"><button type="button" class="btn ghost dark" id="runAppointBtn">📅 รันวันนัดอัตโนมัติ</button><button type="button" class="btn ghost dark" id="printAppointBtn">🖨 พิมพ์ใบนัด</button><small class="fu-note">คำนวณจากวันเกิดเหตุ +1/3/6 เดือน เลี่ยงเสาร์-อาทิตย์และวันหยุดราชการ — แก้วันได้เอง, เลือกรายการตรวจที่จะนัดได้ (บัตรนัดแสดงเฉพาะที่เลือก) และติ๊ก “เจาะแล้ว” เมื่อตรวจจริง</small></div>`
     + groups.map(g => `<section class="followup"><h3>เดือนที่ ${g.m} หลังเกิดอุบัติเหตุ</h3>`
       + `<div class="grid cols-2"><label>📅 วันนัดตรวจ<input type="date" name="follow${g.m}Appoint"></label><label class="fu-done"><input type="checkbox" name="follow${g.m}Done" value="1"><span>✔ เจาะแล้ว (ตรวจตามนัด)</span></label></div>`
+      + `<div class="fu-labpick"><div class="fu-lp-title">🧪 รายการตรวจที่จะนัด (เลือกได้ตามผู้รับบริการ)</div><div class="fu-lp-grid">${FU_LAB_MENU.map(o=>`<label class="fu-chip"><input type="checkbox" name="follow${g.m}Lab" value="${esc(o)}"${(FU_LAB_DEFAULT[g.m]||[]).includes(o)?' checked':''}><span>${esc(o)}</span></label>`).join('')}</div></div>`
       + `<div class="grid cols-2"><label>วันที่ตรวจจริง<input type="date" name="follow${g.m}Date"></label><label>เหตุผลที่ไม่ได้ตรวจ<input name="follow${g.m}Reason"></label></div>`
       + `<div class="lab-grid">${g.labs.map(([k,l])=>labItem(`follow${g.m}${k}`,l)).join('')}</div></section>`).join('');
 }
@@ -720,11 +724,13 @@ function apptCardHtml(r){
   const dts=apptDates(r);
   const code=String(r.soundex||'').trim();
   const boxes=code?[...code].map(ch=>`<span class="ac-box">${esc(ch)}</span>`).join(''):'<span class="ac-box">&nbsp;</span>'.repeat(8);
-  const chk='<span class="ac-ck ac-on">☑</span>', box='<span class="ac-ck">☐</span>';
+  const chk='<span class="ac-ck ac-on">☑</span>';
+  const pick=(m,def)=>{ const a=r&&r['follow'+m+'Lab']; return (Array.isArray(a)&&a.length)?a:def; };
+  const labsLine=arr=>(arr&&arr.length)?arr.map(x=>`${chk} ${esc(x)}`).join(' &nbsp; '):'<span class="ac-none">— ไม่นัดตรวจ —</span>';
   const rows=[
-    {no:1,tests:`${chk} Anti HIV &nbsp; ${box} HCV VL`,moth:'Month 1',di:1},
-    {no:2,tests:`${chk} Anti HIV`,moth:'Month 3',di:2},
-    {no:3,tests:`${chk} Anti HIV &nbsp; ${box} HBsAg &nbsp; ${box} Anti-HCV`,moth:'Month 6',di:3},
+    {no:1,tests:labsLine(pick(1,FU_LAB_DEFAULT[1])),moth:'Month 1',di:1},
+    {no:2,tests:labsLine(pick(3,FU_LAB_DEFAULT[3])),moth:'Month 3',di:2},
+    {no:3,tests:labsLine(pick(6,FU_LAB_DEFAULT[6])),moth:'Month 6',di:3},
   ];
   return `<div class="appt-card">
     <div class="ac-head"><img class="ac-logo" src="assets/logo-sswh.png" alt=""><div class="ac-ht"><div class="ac-title">บัตรนัดติดตามผลเลือด</div><div class="ac-code">CODE ${boxes}</div></div></div>
@@ -993,7 +999,7 @@ form.addEventListener('input', e=>markFilled(e.target));
 form.addEventListener('change', e=>markFilled(e.target));
 function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_PAGES; $$('.form-page').forEach((p,i)=>p.classList.toggle('active',pages.includes(i))); ['#steps','#prevBtn','#nextBtn'].forEach(s=>$(s).classList.add('hidden')); $('#saveBtn').classList.remove('hidden'); $('#viewPrevDoc').classList.toggle('hidden',mode!=='icn'); const eyebrow={admin:'ส่วนแอดมิน • ทุกส่วน (1-5)',icn:'ICN / เวรตรวจการ • ส่วนที่ 4'}[mode]||'FORM IC 1 • เจ้าหน้าที่ • ขั้นตอน 1-3'; const label={admin:'แก้ไข/จัดการข้อมูลได้ทุกส่วน (แอดมิน)',icn:'การรักษาเพื่อป้องกัน (ICN / เวรตรวจการ)'}[mode]||'กรอกข้อมูลให้ครบแล้วกดบันทึก (เจ้าหน้าที่)'; $('#formEyebrow').textContent=eyebrow; $('#stepLabel').textContent=label; $('#attachBlock')?.classList.toggle('hidden', !(mode==='admin'||mode==='icn')); $('#aiBlock')?.classList.toggle('hidden', mode!=='admin'); $('#summaryBlock')?.classList.toggle('hidden', mode!=='admin'); window.scrollTo({top:0}); }
 function resetForm(){ form.reset(); form.id.value='';$('#formTitle').textContent='บันทึกเหตุการณ์ใหม่'; $('#saveState').textContent='ยังไม่บันทึก'; applyMode('staff'); renderSourcePatients([]); updateAllOther(); updateSoundex(); refreshFilledState(); setEditAttach(null); formDirty=false; }
-let MULTI_FIELDS = new Set(['exposureType', 'bodySite']); // fields whose value is an array (checkbox groups)
+let MULTI_FIELDS = new Set(['exposureType', 'bodySite', 'follow1Lab', 'follow3Lab', 'follow6Lab']); // fields whose value is an array (checkbox groups)
 function formDataObject(){ const fd=new FormData(form), out={}; for(const [k,v] of fd){ if(MULTI_FIELDS.has(k)){ (out[k]??=[]).push(v); } else out[k]=v.trim?.()??v; } MULTI_FIELDS.forEach(k=>{ if(!out[k]) out[k]=[]; }); out.sourcePatients=collectSourcePatients(); const p0=out.sourcePatients[0]||{}; out.sourceName=p0.name||''; out.sourceHn=p0.hn||''; out.sourceHiv=p0.hiv||''; out.sourceHbsAg=p0.hbsAg||''; out.sourceHcv=p0.hcv||''; out.sourceRisk=p0.risk||''; out.sourceRiskDetail=p0.riskDetail||'';
   out.attachments=EDIT_ATTACH.filter(a=>a&&(a.url||a.uploaded)).map(a=>({attachId:a.attachId,url:a.url||'',uploaded:!!a.uploaded,localUrl:a.localUrl||'',name:a.name,mime:a.mime}));   // ลิงก์(ถ้ามี) + attachId (ให้เซิร์ฟเวอร์ผูกลิงก์ตอนบันทึก) + พรีวิวในเครื่อง
   return out; }
