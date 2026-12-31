@@ -646,6 +646,14 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .fu-done input{width:20px;height:20px;flex:none;accent-color:#1f9d55}
 .fu-done span{font-weight:600;color:var(--ink)}
 
-/* บัตรนัดในพรีวิว A5 แนวนอน (เปิดจากปุ่มพิมพ์ใบนัด) */
-.appt-a5{display:flex;align-items:center;justify-content:center}
-.appt-a5 .appt-card{width:100%;max-width:720px}
+/* บัตรนัดในพรีวิว A5 แนวตั้ง (เปิดจากปุ่มพิมพ์ใบนัด) */
+.appt-a5{display:flex;align-items:flex-start;justify-content:center}
+.appt-a5 .appt-card{width:100%}
+.ac-none{color:#777;font-style:italic}
+/* เลือกรายการตรวจที่จะนัด (chips) */
+.fu-labpick{margin:12px 0 2px;padding:12px 14px;background:#fff8ee;border:1px dashed #e8b96a;border-radius:12px}
+.fu-lp-title{font-weight:700;color:#8a5a12;font-size:13.5px;margin-bottom:8px}
+.fu-lp-grid{display:flex;flex-wrap:wrap;gap:8px}
+.fu-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1.5px solid #e4c998;border-radius:999px;background:#fff;cursor:pointer;font-size:13.5px;user-select:none;transition:.15s}
+.fu-chip input{width:16px;height:16px;accent-color:#e07a00;margin:0}
+.fu-chip:has(input:checked){background:linear-gradient(135deg,#ffcf6a,#ff9e2e);border-color:#e07a00;color:#5c3a00;font-weight:600}
