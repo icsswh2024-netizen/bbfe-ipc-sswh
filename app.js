@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 218;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 219;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -431,10 +431,19 @@ function runFollowAppoints(){
 // รายการตรวจที่เลือกนัดได้ + ค่าตั้งต้นต่อครั้งนัด (ปรับได้ตามผู้รับบริการ)
 const FU_LAB_MENU=['Anti HIV','Anti HCV','HCV VL','HBsAg','Anti HBs','CBC','LFT (SGOT/SGPT)','Cr'];
 const FU_LAB_DEFAULT={1:['Anti HIV','HCV VL'],3:['Anti HIV'],6:['Anti HIV','HBsAg','Anti HCV']};
+const APPT_ADVICE=[
+  'มาตรวจตามวัน–เวลาที่นัดทุกครั้ง และนำบัตรนัดนี้มาแสดงด้วย',
+  'งดน้ำ–อาหารก่อนเจาะเลือดตามที่เจ้าหน้าที่แจ้ง (กรณีมีรายการที่ต้องงด)',
+  'หากมีไข้ ผื่น ต่อมน้ำเหลืองโต หรืออาการผิดปกติ ให้รีบพบแพทย์ก่อนวันนัด',
+  'รับประทานยาต้านไวรัสป้องกัน (PEP) ให้ครบตามแพทย์สั่ง (กรณีได้รับยา)',
+  'ป้องกันการแพร่เชื้อระหว่างรอผล: ใช้ถุงยางอนามัย งดบริจาคเลือด',
+  'หากไม่สะดวกมาตามนัด กรุณาติดต่อล่วงหน้า โทร 1324',
+];
 // เปิดพรีวิวบัตรนัด (A5 แนวตั้ง) พร้อมปุ่มพิมพ์ + บันทึก PDF — ทำงานบนมือถือได้
 function printAppointSlip(){
   const d=formDataObject();
   if(!d.incidentDate){ popup('กรุณากรอก “วันที่เกิดเหตุ” ก่อน เพื่อออกใบนัด','warn'); return; }
+  if(!String(d.apptIssuer||'').trim() && AUTH && AUTH.name) d.apptIssuer=AUTH.name;
   reportRecord={...d};
   openReportHtml(`<div class="a5-page appt-a5">${apptCardHtml(d)}</div>`, null, 'a5');
 }
@@ -444,7 +453,7 @@ function buildDynamicFields() {
   $('#baselineLabs').innerHTML = baselineNames.map(([n,l]) => `<label>${esc(labLabel(n,l))}<input name="${n}"></label>`).join('');
   const groups = [{m:'1',labs:[['HIV','Anti HIV'],['HCV','Anti HCV']]},{m:'3',labs:[['HIV','Anti HIV']]},{m:'6',labs:[['HIV','Anti HIV'],['HbsAg','HBsAg'],['HCV','Anti HCV']]}];
   $('#followups').innerHTML =
-    `<div class="fu-tools"><button type="button" class="btn ghost dark" id="runAppointBtn">📅 รันวันนัดอัตโนมัติ</button><button type="button" class="btn ghost dark" id="printAppointBtn">🖨 พิมพ์ใบนัด</button><small class="fu-note">คำนวณจากวันเกิดเหตุ +1/3/6 เดือน เลี่ยงเสาร์-อาทิตย์และวันหยุดราชการ — แก้วันได้เอง, เลือกรายการตรวจที่จะนัดได้ (บัตรนัดแสดงเฉพาะที่เลือก) และติ๊ก “เจาะแล้ว” เมื่อตรวจจริง</small></div>`
+    `<div class="fu-tools"><button type="button" class="btn ghost dark" id="runAppointBtn">📅 รันวันนัดอัตโนมัติ</button><button type="button" class="btn ghost dark" id="printAppointBtn">🖨 พิมพ์ใบนัด</button><label class="fu-issuer">✍️ ผู้ออกใบนัด<input name="apptIssuer" placeholder="ชื่อ-สกุล ผู้ออกใบนัด"></label><small class="fu-note">คำนวณจากวันเกิดเหตุ +1/3/6 เดือน เลี่ยงเสาร์-อาทิตย์และวันหยุดราชการ — แก้วันได้เอง, เลือกรายการตรวจที่จะนัดได้ (บัตรนัดแสดงเฉพาะที่เลือก) และติ๊ก “เจาะแล้ว” เมื่อตรวจจริง</small></div>`
     + groups.map(g => `<section class="followup"><h3>เดือนที่ ${g.m} หลังเกิดอุบัติเหตุ</h3>`
       + `<div class="grid cols-2"><label>📅 วันนัดตรวจ<input type="date" name="follow${g.m}Appoint"></label><label class="fu-done"><input type="checkbox" name="follow${g.m}Done" value="1"><span>✔ เจาะแล้ว (ตรวจตามนัด)</span></label></div>`
       + `<div class="fu-labpick"><div class="fu-lp-title">🧪 รายการตรวจที่จะนัด (เลือกได้ตามผู้รับบริการ)</div><div class="fu-lp-grid">${FU_LAB_MENU.map(o=>`<label class="fu-chip"><input type="checkbox" name="follow${g.m}Lab" value="${esc(o)}"${(FU_LAB_DEFAULT[g.m]||[]).includes(o)?' checked':''}><span>${esc(o)}</span></label>`).join('')}</div></div>`
@@ -732,10 +741,23 @@ function apptCardHtml(r){
     {no:2,tests:labsLine(pick(3,FU_LAB_DEFAULT[3])),moth:'Month 3',di:2},
     {no:3,tests:labsLine(pick(6,FU_LAB_DEFAULT[6])),moth:'Month 6',di:3},
   ];
+  const name=[r.staffName,r.staffName2].filter(x=>x&&String(x).trim()).join(' ').trim();
+  const now=new Date();
+  const printTs=new Intl.DateTimeFormat('th-TH',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(now);
+  const issuer=String(r.apptIssuer||'').trim();
+  const advice=APPT_ADVICE.map(a=>`<li>${esc(a)}</li>`).join('');
   return `<div class="appt-card">
-    <div class="ac-head"><img class="ac-logo" src="assets/logo-sswh.png" alt=""><div class="ac-ht"><div class="ac-title">บัตรนัดติดตามผลเลือด</div><div class="ac-code">CODE ${boxes}</div></div></div>
+    <div class="ac-top">
+      <img class="ac-logo" src="assets/logo-sswh.png" alt="">
+      <div class="ac-org"><div class="ac-org-name">โรงพยาบาลศรีสังวรสุโขทัย</div><div class="ac-org-unit">กลุ่มงานการพยาบาลด้านการควบคุมและป้องกันการติดเชื้อ (IC) · โทร 1324</div></div>
+    </div>
+    <div class="ac-title">บัตรนัดติดตามผลเลือด (ผู้สัมผัสเลือด/สารคัดหลั่ง)</div>
+    <div class="ac-pt"><span>ชื่อ–สกุล <b>${esc(name||'.........................................')}</b></span><span>HN <b>${esc(r.staffHn||'..............')}</b></span></div>
+    <div class="ac-code">CODE ${boxes}</div>
     <table class="ac-tbl"><tbody>${rows.map(row=>`<tr><td class="ac-tests">${row.tests}${row.moth?` <span class="ac-moth">(${row.moth})</span>`:''}</td><td class="ac-when"><b>ครั้งที่ ${row.no}</b> <span class="ac-date">${thaiLongDate(dts[row.di])}</span></td></tr>`).join('')}</tbody></table>
-    <div class="ac-foot">กลุ่มงานการพยาบาลด้านการควบคุมและป้องกันการติดเชื้อ โทร 1324</div>
+    <div class="ac-advice"><div class="ac-advice-h">📋 คำแนะนำสำหรับผู้รับบริการ</div><ul class="ac-check">${advice}</ul></div>
+    <div class="ac-sign"><div class="ac-sign-box"><div class="ac-sign-line"></div><div class="ac-sign-cap">ผู้ออกใบนัด${issuer?` : ${esc(issuer)}`:''}</div></div><div class="ac-print">พิมพ์เมื่อ ${esc(printTs)} น.</div></div>
+    <div class="ac-foot">รพ.ศรีสังวรสุโขทัย · กลุ่มงานการพยาบาลด้านการควบคุมและป้องกันการติดเชื้อ (IC) · โทร 1324 (ภายใน)</div>
   </div>`;
 }
 function isComplete(r) { return r.imported ? true : Boolean(r.follow6Date && (r.follow6HIV || r.follow6HbsAg || r.follow6HCV)); } // เคสนำเข้า (ทะเบียนเดิม) ถือว่าติดตามครบแล้ว
