@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 219;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 220;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -454,6 +454,7 @@ function buildDynamicFields() {
   const groups = [{m:'1',labs:[['HIV','Anti HIV'],['HCV','Anti HCV']]},{m:'3',labs:[['HIV','Anti HIV']]},{m:'6',labs:[['HIV','Anti HIV'],['HbsAg','HBsAg'],['HCV','Anti HCV']]}];
   $('#followups').innerHTML =
     `<div class="fu-tools"><button type="button" class="btn ghost dark" id="runAppointBtn">📅 รันวันนัดอัตโนมัติ</button><button type="button" class="btn ghost dark" id="printAppointBtn">🖨 พิมพ์ใบนัด</button><label class="fu-issuer">✍️ ผู้ออกใบนัด<input name="apptIssuer" placeholder="ชื่อ-สกุล ผู้ออกใบนัด"></label><small class="fu-note">คำนวณจากวันเกิดเหตุ +1/3/6 เดือน เลี่ยงเสาร์-อาทิตย์และวันหยุดราชการ — แก้วันได้เอง, เลือกรายการตรวจที่จะนัดได้ (บัตรนัดแสดงเฉพาะที่เลือก) และติ๊ก “เจาะแล้ว” เมื่อตรวจจริง</small></div>`
+    + `<div class="fu-advice"><div class="fu-lp-title">📋 คำแนะนำในใบนัด (เลือก/แก้ไขได้ — บัตรแสดงเฉพาะที่ติ๊ก)</div><div class="fu-adv-grid">${APPT_ADVICE.map(a=>`<label class="fu-adv-item"><input type="checkbox" name="apptAdvice" value="${esc(a)}" checked><span>${esc(a)}</span></label>`).join('')}</div><label class="fu-adv-extra">➕ คำแนะนำเพิ่มเติม (พิมพ์ได้หลายบรรทัด แต่ละบรรทัดเป็น 1 ข้อ)<textarea name="apptAdviceExtra" rows="2" placeholder="เช่น นำบัตรประชาชนมาด้วย"></textarea></label></div>`
     + groups.map(g => `<section class="followup"><h3>เดือนที่ ${g.m} หลังเกิดอุบัติเหตุ</h3>`
       + `<div class="grid cols-2"><label>📅 วันนัดตรวจ<input type="date" name="follow${g.m}Appoint"></label><label class="fu-done"><input type="checkbox" name="follow${g.m}Done" value="1"><span>✔ เจาะแล้ว (ตรวจตามนัด)</span></label></div>`
       + `<div class="fu-labpick"><div class="fu-lp-title">🧪 รายการตรวจที่จะนัด (เลือกได้ตามผู้รับบริการ)</div><div class="fu-lp-grid">${FU_LAB_MENU.map(o=>`<label class="fu-chip"><input type="checkbox" name="follow${g.m}Lab" value="${esc(o)}"${(FU_LAB_DEFAULT[g.m]||[]).includes(o)?' checked':''}><span>${esc(o)}</span></label>`).join('')}</div></div>`
@@ -745,7 +746,9 @@ function apptCardHtml(r){
   const now=new Date();
   const printTs=new Intl.DateTimeFormat('th-TH',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(now);
   const issuer=String(r.apptIssuer||'').trim();
-  const advice=APPT_ADVICE.map(a=>`<li>${esc(a)}</li>`).join('');
+  let adviceList=(Array.isArray(r.apptAdvice))?r.apptAdvice.slice():(r.apptAdvice===undefined?APPT_ADVICE.slice():[]);
+  String(r.apptAdviceExtra||'').split('\n').map(s=>s.trim()).filter(Boolean).forEach(s=>adviceList.push(s));
+  const advice=adviceList.map(a=>`<li>${esc(a)}</li>`).join('');
   return `<div class="appt-card">
     <div class="ac-top">
       <img class="ac-logo" src="assets/logo-sswh.png" alt="">
@@ -755,7 +758,7 @@ function apptCardHtml(r){
     <div class="ac-pt"><span>ชื่อ–สกุล <b>${esc(name||'.........................................')}</b></span><span>HN <b>${esc(r.staffHn||'..............')}</b></span></div>
     <div class="ac-code">CODE ${boxes}</div>
     <table class="ac-tbl"><tbody>${rows.map(row=>`<tr><td class="ac-tests">${row.tests}${row.moth?` <span class="ac-moth">(${row.moth})</span>`:''}</td><td class="ac-when"><b>ครั้งที่ ${row.no}</b> <span class="ac-date">${thaiLongDate(dts[row.di])}</span></td></tr>`).join('')}</tbody></table>
-    <div class="ac-advice"><div class="ac-advice-h">📋 คำแนะนำสำหรับผู้รับบริการ</div><ul class="ac-check">${advice}</ul></div>
+    ${adviceList.length?`<div class="ac-advice"><div class="ac-advice-h">📋 คำแนะนำสำหรับผู้รับบริการ</div><ul class="ac-check">${advice}</ul></div>`:''}
     <div class="ac-sign"><div class="ac-sign-box"><div class="ac-sign-line"></div><div class="ac-sign-cap">ผู้ออกใบนัด${issuer?` : ${esc(issuer)}`:''}</div></div><div class="ac-print">พิมพ์เมื่อ ${esc(printTs)} น.</div></div>
     <div class="ac-foot">รพ.ศรีสังวรสุโขทัย · กลุ่มงานการพยาบาลด้านการควบคุมและป้องกันการติดเชื้อ (IC) · โทร 1324 (ภายใน)</div>
   </div>`;
@@ -1021,7 +1024,7 @@ form.addEventListener('input', e=>markFilled(e.target));
 form.addEventListener('change', e=>markFilled(e.target));
 function applyMode(mode){ formMode=mode; const pages=PAGES_BY_MODE[mode]||STAFF_PAGES; $$('.form-page').forEach((p,i)=>p.classList.toggle('active',pages.includes(i))); ['#steps','#prevBtn','#nextBtn'].forEach(s=>$(s).classList.add('hidden')); $('#saveBtn').classList.remove('hidden'); $('#viewPrevDoc').classList.toggle('hidden',mode!=='icn'); const eyebrow={admin:'ส่วนแอดมิน • ทุกส่วน (1-5)',icn:'ICN / เวรตรวจการ • ส่วนที่ 4'}[mode]||'FORM IC 1 • เจ้าหน้าที่ • ขั้นตอน 1-3'; const label={admin:'แก้ไข/จัดการข้อมูลได้ทุกส่วน (แอดมิน)',icn:'การรักษาเพื่อป้องกัน (ICN / เวรตรวจการ)'}[mode]||'กรอกข้อมูลให้ครบแล้วกดบันทึก (เจ้าหน้าที่)'; $('#formEyebrow').textContent=eyebrow; $('#stepLabel').textContent=label; $('#attachBlock')?.classList.toggle('hidden', !(mode==='admin'||mode==='icn')); $('#aiBlock')?.classList.toggle('hidden', mode!=='admin'); $('#summaryBlock')?.classList.toggle('hidden', mode!=='admin'); window.scrollTo({top:0}); }
 function resetForm(){ form.reset(); form.id.value='';$('#formTitle').textContent='บันทึกเหตุการณ์ใหม่'; $('#saveState').textContent='ยังไม่บันทึก'; applyMode('staff'); renderSourcePatients([]); updateAllOther(); updateSoundex(); refreshFilledState(); setEditAttach(null); formDirty=false; }
-let MULTI_FIELDS = new Set(['exposureType', 'bodySite', 'follow1Lab', 'follow3Lab', 'follow6Lab']); // fields whose value is an array (checkbox groups)
+let MULTI_FIELDS = new Set(['exposureType', 'bodySite', 'follow1Lab', 'follow3Lab', 'follow6Lab', 'apptAdvice']); // fields whose value is an array (checkbox groups)
 function formDataObject(){ const fd=new FormData(form), out={}; for(const [k,v] of fd){ if(MULTI_FIELDS.has(k)){ (out[k]??=[]).push(v); } else out[k]=v.trim?.()??v; } MULTI_FIELDS.forEach(k=>{ if(!out[k]) out[k]=[]; }); out.sourcePatients=collectSourcePatients(); const p0=out.sourcePatients[0]||{}; out.sourceName=p0.name||''; out.sourceHn=p0.hn||''; out.sourceHiv=p0.hiv||''; out.sourceHbsAg=p0.hbsAg||''; out.sourceHcv=p0.hcv||''; out.sourceRisk=p0.risk||''; out.sourceRiskDetail=p0.riskDetail||'';
   out.attachments=EDIT_ATTACH.filter(a=>a&&(a.url||a.uploaded)).map(a=>({attachId:a.attachId,url:a.url||'',uploaded:!!a.uploaded,localUrl:a.localUrl||'',name:a.name,mime:a.mime}));   // ลิงก์(ถ้ามี) + attachId (ให้เซิร์ฟเวอร์ผูกลิงก์ตอนบันทึก) + พรีวิวในเครื่อง
   return out; }
