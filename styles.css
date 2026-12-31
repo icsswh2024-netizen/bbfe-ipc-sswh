@@ -686,3 +686,7 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .fu-adv-item input{width:17px;height:17px;flex:none;margin-top:1px;accent-color:#2d6fc0}
 .fu-adv-extra{display:flex;flex-direction:column;gap:4px;font-weight:600;color:var(--ink);font-size:13px}
 .fu-adv-extra textarea{font-weight:400;font-family:inherit;resize:vertical}
+
+/* ชื่อผู้ออกใบนัดบนเส้นลายเซ็น */
+.ac-sign-line{display:flex;align-items:flex-end;justify-content:center}
+.ac-sign-name{font-size:13px;padding-bottom:2px}
