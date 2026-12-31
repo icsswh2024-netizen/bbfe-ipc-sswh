@@ -676,7 +676,8 @@ input[type="date"]:active::-webkit-calendar-picker-indicator,input[type="time"]:
 .ac-sign-line{border-bottom:1.3px dotted #000;height:28px}
 .ac-sign-cap{font-size:12.5px;margin-top:3px}
 .ac-print{font-size:11.5px;color:#444;white-space:nowrap}
-.appt-card .ac-foot{margin-top:10px;border-top:1.3px solid #000;padding-top:5px;font-size:11.5px;text-align:center;color:#111}
+.appt-card .ac-foot{margin-top:10px;border-top:1.3px solid #000;padding-top:5px;font-size:11.5px;color:#111;display:flex;align-items:center;justify-content:center;gap:8px}
+.ac-foot-logo{height:30px;width:auto;object-fit:contain;flex:none}
 
 /* ตัวเลือกคำแนะนำในใบนัด (แอดมินแก้เอง) */
 .fu-advice{margin:12px 0 2px;padding:12px 14px;background:#f3f8ff;border:1px dashed #9cc0ea;border-radius:12px}

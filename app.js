@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'icsswh-occupational-exposures-v1';
-const APP_VER = 220;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
+const APP_VER = 221;   // ต้องตรงกับ ?v= ใน index.html — ใช้ตรวจเวอร์ชันอัตโนมัติ
 // ตรวจเวอร์ชันล่าสุด: ถ้ามีอัปเดตใหม่กว่า ให้รีโหลดหน้าเอง (กันปัญหา cache หน้าเก่าค้าง)
 (async()=>{ try{ const r=await fetch('index.html?_v='+Date.now(),{cache:'no-store'}); if(r.ok){ const m=(await r.text()).match(/app\.js\?v=(\d+)/); if(m){ const live=+m[1]; if(live>APP_VER && !/[?&]fresh=/.test(location.search)) location.replace(location.pathname+'?fresh='+live); } } }catch(e){} })();
 const $ = (s, root = document) => root.querySelector(s);
@@ -760,7 +760,7 @@ function apptCardHtml(r){
     <table class="ac-tbl"><tbody>${rows.map(row=>`<tr><td class="ac-tests">${row.tests}${row.moth?` <span class="ac-moth">(${row.moth})</span>`:''}</td><td class="ac-when"><b>ครั้งที่ ${row.no}</b> <span class="ac-date">${thaiLongDate(dts[row.di])}</span></td></tr>`).join('')}</tbody></table>
     ${adviceList.length?`<div class="ac-advice"><div class="ac-advice-h">📋 คำแนะนำสำหรับผู้รับบริการ</div><ul class="ac-check">${advice}</ul></div>`:''}
     <div class="ac-sign"><div class="ac-sign-box"><div class="ac-sign-line"></div><div class="ac-sign-cap">ผู้ออกใบนัด${issuer?` : ${esc(issuer)}`:''}</div></div><div class="ac-print">พิมพ์เมื่อ ${esc(printTs)} น.</div></div>
-    <div class="ac-foot">รพ.ศรีสังวรสุโขทัย · กลุ่มงานการพยาบาลด้านการควบคุมและป้องกันการติดเชื้อ (IC) · โทร 1324 (ภายใน)</div>
+    <div class="ac-foot"><img class="ac-foot-logo" src="assets/logo-ic.png" alt=""><span>รพ.ศรีสังวรสุโขทัย · กลุ่มงานการพยาบาลด้านการควบคุมและป้องกันการติดเชื้อ (IC) · โทร 1324 (ภายใน)</span></div>
   </div>`;
 }
 function isComplete(r) { return r.imported ? true : Boolean(r.follow6Date && (r.follow6HIV || r.follow6HbsAg || r.follow6HCV)); } // เคสนำเข้า (ทะเบียนเดิม) ถือว่าติดตามครบแล้ว
